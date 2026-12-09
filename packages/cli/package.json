@@ -1,6 +1,6 @@
 {
-  "name": "@mindfoldhq/trellis",
-  "version": "0.6.17",
+  "name": "@voeid/trellis",
+  "version": "0.6.18",
   "description": "AI capabilities grow like ivy — Trellis provides the structure to guide them along a disciplined path",
   "type": "module",
   "main": "./dist/index.js",
@@ -29,6 +29,7 @@
     "lint:py": "basedpyright",
     "lint:all": "pnpm lint && pnpm lint:py",
     "prepublishOnly": "pnpm test && pnpm run build && cp ../../README.md ../../LICENSE .",
+    "postpublish": "node -e \"for (const f of ['README.md', 'LICENSE']) require('node:fs').rmSync(f, { force: true })\"",
     "release": "node scripts/release.js patch",
     "release:minor": "node scripts/release.js minor",
     "release:major": "node scripts/release.js major",
@@ -49,10 +50,10 @@
     "memory",
     "trellis"
   ],
-  "author": "Mindfold LLC",
+  "author": "Apricity7117 (maintained fork of Trellis by Mindfold LLC)",
   "license": "AGPL-3.0-only",
   "dependencies": {
-    "@mindfoldhq/trellis-core": "workspace:*",
+    "@voeid/trellis-core": "workspace:*",
     "chalk": "^5.3.0",
     "commander": "^12.1.0",
     "figlet": "^1.9.4",
@@ -85,6 +86,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/mindfold-ai/trellis.git"
+    "url": "https://github.com/Apricity7117/Trellis.git"
+  },
+  "homepage": "https://github.com/Apricity7117/Trellis#readme",
+  "bugs": {
+    "url": "https://github.com/Apricity7117/Trellis/issues"
   }
 }

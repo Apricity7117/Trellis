@@ -13,24 +13,22 @@
 
 <p align="center">
 <a href="./README_CN.md">简体中文</a> •
-<a href="https://docs.trytrellis.app/">Docs</a> •
-<a href="https://docs.trytrellis.app/start/install-and-first-task">Quick Start</a> •
-<a href="https://docs.trytrellis.app/advanced/multi-platform">Supported Platforms</a> •
-<a href="https://docs.trytrellis.app/start/real-world-scenarios">Use Cases</a>
+<a href="#quick-start">Quick Start</a> •
+<a href="#development--publishing">Publishing</a> •
+<a href="https://docs.trytrellis.app/">Upstream Docs</a> •
+<a href="https://github.com/Apricity7117/Trellis/issues">Issues</a>
 </p>
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@mindfoldhq/trellis"><img src="https://img.shields.io/npm/v/@mindfoldhq/trellis.svg?style=flat-square&color=2563eb" alt="npm version" /></a>
-<a href="https://www.npmjs.com/package/@mindfoldhq/trellis"><img src="https://img.shields.io/npm/dw/@mindfoldhq/trellis?style=flat-square&color=cb3837&label=downloads" alt="npm downloads" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-16a34a.svg?style=flat-square" alt="license" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/stargazers"><img src="https://img.shields.io/github/stars/mindfold-ai/Trellis?style=flat-square&color=eab308" alt="stars" /></a>
-<a href="https://docs.trytrellis.app/"><img src="https://img.shields.io/badge/docs-trytrellis.app-0f766e?style=flat-square" alt="docs" /></a>
-<a href="https://discord.com/invite/tWcCZ3aRHc"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/issues"><img src="https://img.shields.io/github/issues/mindfold-ai/Trellis?style=flat-square&color=e67e22" alt="open issues" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/pulls"><img src="https://img.shields.io/github/issues-pr/mindfold-ai/Trellis?style=flat-square&color=9b59b6" alt="open PRs" /></a>
-<a href="https://deepwiki.com/mindfold-ai/Trellis"><img src="https://img.shields.io/badge/Ask-DeepWiki-blue?style=flat-square" alt="Ask DeepWiki" /></a>
-<a href="https://chatgpt.com/?q=Explain+the+project+mindfold-ai/Trellis+on+GitHub"><img src="https://img.shields.io/badge/Ask-ChatGPT-74aa9c?style=flat-square&logo=openai&logoColor=white" alt="Ask ChatGPT" /></a>
+<a href="https://www.npmjs.com/package/@voeid/trellis"><img src="https://img.shields.io/npm/v/@voeid/trellis.svg?style=flat-square&color=2563eb" alt="npm version" /></a>
+<a href="https://www.npmjs.com/package/@voeid/trellis"><img src="https://img.shields.io/npm/dw/@voeid/trellis?style=flat-square&color=cb3837&label=downloads" alt="npm downloads" /></a>
+<a href="https://github.com/Apricity7117/Trellis/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-16a34a.svg?style=flat-square" alt="license" /></a>
+<a href="https://github.com/Apricity7117/Trellis/stargazers"><img src="https://img.shields.io/github/stars/Apricity7117/Trellis?style=flat-square&color=eab308" alt="stars" /></a>
+<a href="https://github.com/Apricity7117/Trellis/issues"><img src="https://img.shields.io/github/issues/Apricity7117/Trellis?style=flat-square&color=e67e22" alt="open issues" /></a>
+<a href="https://github.com/Apricity7117/Trellis/pulls"><img src="https://img.shields.io/github/issues-pr/Apricity7117/Trellis?style=flat-square&color=9b59b6" alt="open PRs" /></a>
 </p>
+
+> **Maintained Fork**: This repository ([Apricity7117/Trellis](https://github.com/Apricity7117/Trellis)) is an independently maintained continuation of [mindfold-ai/Trellis](https://github.com/mindfold-ai/Trellis) under the AGPL-3.0 license. Packages are published on npm under [`@voeid/trellis`](https://www.npmjs.com/package/@voeid/trellis) and [`@voeid/trellis-core`](https://www.npmjs.com/package/@voeid/trellis-core), while keeping the `trellis` and `tl` CLI commands unchanged.
 
 <p align="center">
 <img src="assets/trellis-demo.gif" alt="Trellis workflow demo" width="100%">
@@ -54,14 +52,18 @@
 ## Quick Start
 
 ```bash
-# 1. Install Trellis
-npm install -g @mindfoldhq/trellis@latest
+# 1. Install Trellis (if upgrading from the upstream package, uninstall it first)
+npm uninstall -g @mindfoldhq/trellis
+npm install -g @voeid/trellis@latest
 
 # 2. Initialize in your repo
 trellis init -u your-name
 
 # 3. Or initialize with the platforms you actually use
 trellis init --cursor --opencode --codex -u your-name
+
+# 4. Upgrade CLI later
+trellis upgrade
 ```
 
 See the [Quick Start](https://docs.trytrellis.app/start/install-and-first-task) and [Supported Platforms](https://docs.trytrellis.app/advanced/multi-platform) guides for setup details.
@@ -150,19 +152,41 @@ writes until the conflict is resolved.
 
 </details>
 
+## Development & Publishing
+
+This monorepo ships two synchronized npm packages: `@voeid/trellis-core` (SDK) and `@voeid/trellis` (CLI).
+
+```bash
+# Install dependencies, build, and run tests
+pnpm install
+pnpm typecheck
+pnpm build
+pnpm test
+
+# Option 1: Automated release via GitHub Actions (requires NPM_TOKEN secret in repo settings)
+# Bumps both packages, commits, creates a vX.Y.Z tag, and pushes to trigger .github/workflows/publish.yml
+pnpm release        # patch
+pnpm release:minor  # minor
+pnpm release:major  # major
+
+# Option 2: Direct local publish (requires `npm login` as `voeid`)
+pnpm publish:local
+```
+
 ## Star History
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=mindfold-ai/Trellis&type=Date)](https://star-history.dera.page/#mindfold-ai/Trellis&Date)
+[![Star History Chart](https://star-history.dera.page/svg?repos=Apricity7117/Trellis&type=Date)](https://star-history.dera.page/#Apricity7117/Trellis&Date)
 
-## Community & Resources
+## Resources & Links
 
-- [Official Docs](https://docs.trytrellis.app/)
-- [GitHub Issues](https://github.com/mindfold-ai/Trellis/issues)
-- [Discord](https://discord.com/invite/tWcCZ3aRHc)
-- [Tech Blog](https://docs.trytrellis.app/blog)
+- [Repository](https://github.com/Apricity7117/Trellis)
+- [GitHub Issues](https://github.com/Apricity7117/Trellis/issues)
+- [npm Package (@voeid/trellis)](https://www.npmjs.com/package/@voeid/trellis)
+- [npm Core SDK (@voeid/trellis-core)](https://www.npmjs.com/package/@voeid/trellis-core)
+- [Upstream Reference Docs](https://docs.trytrellis.app/)
 
 <p align="center">
-<a href="https://github.com/mindfold-ai/Trellis">Official Repository</a> •
-<a href="https://github.com/mindfold-ai/Trellis/blob/main/LICENSE">AGPL-3.0 License</a> •
-Built by <a href="https://github.com/mindfold-ai">Mindfold</a>
+<a href="https://github.com/Apricity7117/Trellis">Repository</a> •
+<a href="https://github.com/Apricity7117/Trellis/blob/main/LICENSE">AGPL-3.0 License</a> •
+Maintained by <a href="https://github.com/Apricity7117">Apricity7117</a> (forked from <a href="https://github.com/mindfold-ai/Trellis">mindfold-ai/Trellis</a>)
 </p>

@@ -13,24 +13,22 @@
 
 <p align="center">
 <a href="./README.md">English</a> •
-<a href="https://docs.trytrellis.app/zh">文档</a> •
-<a href="https://docs.trytrellis.app/zh/start/install-and-first-task">快速开始</a> •
-<a href="https://docs.trytrellis.app/zh/advanced/multi-platform">支持平台</a> •
-<a href="https://docs.trytrellis.app/zh/start/real-world-scenarios">使用场景</a>
+<a href="#快速开始">快速开始</a> •
+<a href="#开发与发布">开发与发布</a> •
+<a href="https://docs.trytrellis.app/zh">上游文档参考</a> •
+<a href="https://github.com/Apricity7117/Trellis/issues">Issues</a>
 </p>
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@mindfoldhq/trellis"><img src="https://img.shields.io/npm/v/@mindfoldhq/trellis.svg?style=flat-square&color=2563eb" alt="npm version" /></a>
-<a href="https://www.npmjs.com/package/@mindfoldhq/trellis"><img src="https://img.shields.io/npm/dw/@mindfoldhq/trellis?style=flat-square&color=cb3837&label=downloads" alt="npm downloads" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-16a34a.svg?style=flat-square" alt="license" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/stargazers"><img src="https://img.shields.io/github/stars/mindfold-ai/Trellis?style=flat-square&color=eab308" alt="stars" /></a>
-<a href="https://docs.trytrellis.app/zh"><img src="https://img.shields.io/badge/docs-trytrellis.app-0f766e?style=flat-square" alt="docs" /></a>
-<a href="https://discord.com/invite/tWcCZ3aRHc"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/issues"><img src="https://img.shields.io/github/issues/mindfold-ai/Trellis?style=flat-square&color=e67e22" alt="open issues" /></a>
-<a href="https://github.com/mindfold-ai/Trellis/pulls"><img src="https://img.shields.io/github/issues-pr/mindfold-ai/Trellis?style=flat-square&color=9b59b6" alt="open PRs" /></a>
-<a href="https://deepwiki.com/mindfold-ai/Trellis"><img src="https://img.shields.io/badge/Ask-DeepWiki-blue?style=flat-square" alt="Ask DeepWiki" /></a>
-<a href="https://chatgpt.com/?q=Explain+the+project+mindfold-ai/Trellis+on+GitHub"><img src="https://img.shields.io/badge/Ask-ChatGPT-74aa9c?style=flat-square&logo=openai&logoColor=white" alt="Ask ChatGPT" /></a>
+<a href="https://www.npmjs.com/package/@voeid/trellis"><img src="https://img.shields.io/npm/v/@voeid/trellis.svg?style=flat-square&color=2563eb" alt="npm version" /></a>
+<a href="https://www.npmjs.com/package/@voeid/trellis"><img src="https://img.shields.io/npm/dw/@voeid/trellis?style=flat-square&color=cb3837&label=downloads" alt="npm downloads" /></a>
+<a href="https://github.com/Apricity7117/Trellis/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-16a34a.svg?style=flat-square" alt="license" /></a>
+<a href="https://github.com/Apricity7117/Trellis/stargazers"><img src="https://img.shields.io/github/stars/Apricity7117/Trellis?style=flat-square&color=eab308" alt="stars" /></a>
+<a href="https://github.com/Apricity7117/Trellis/issues"><img src="https://img.shields.io/github/issues/Apricity7117/Trellis?style=flat-square&color=e67e22" alt="open issues" /></a>
+<a href="https://github.com/Apricity7117/Trellis/pulls"><img src="https://img.shields.io/github/issues-pr/Apricity7117/Trellis?style=flat-square&color=9b59b6" alt="open PRs" /></a>
 </p>
+
+> **独立维护说明**：本仓库（[Apricity7117/Trellis](https://github.com/Apricity7117/Trellis)）基于 [mindfold-ai/Trellis](https://github.com/mindfold-ai/Trellis) 派生并遵循 AGPL-3.0 协议持续自行维护。npm 包独立发布在 [`@voeid/trellis`](https://www.npmjs.com/package/@voeid/trellis) 与 [`@voeid/trellis-core`](https://www.npmjs.com/package/@voeid/trellis-core)，全局 CLI 命令保持 `trellis` 与 `tl` 不变。
 
 <p align="center">
 <img src="assets/trellis-demo-zh.gif" alt="Trellis 工作流演示" width="100%">
@@ -54,14 +52,18 @@
 ## 快速开始
 
 ```bash
-# 1. 安装 Trellis
-npm install -g @mindfoldhq/trellis@latest
+# 1. 安装 Trellis（若之前装过原版，请先卸载避免命令冲突）
+npm uninstall -g @mindfoldhq/trellis
+npm install -g @voeid/trellis@latest
 
 # 2. 在仓库中初始化
 trellis init -u your-name
 
 # 3. 或仅初始化你实际使用的平台
 trellis init --cursor --opencode --codex -u your-name
+
+# 4. 后续升级全局 CLI
+trellis upgrade
 ```
 
 查看 [快速开始](https://docs.trytrellis.app/zh/start/install-and-first-task) 与 [支持平台](https://docs.trytrellis.app/zh/advanced/multi-platform) 指南以了解详细配置步骤。
@@ -148,27 +150,41 @@ Trellis 管理的全部项目级表面。请新开一个 agent 会话进行对�
 
 </details>
 
+## 开发与发布
+
+本仓库以双包同步版本的方式发布到 npm：`@voeid/trellis-core`（核心 SDK）与 `@voeid/trellis`（CLI）。
+
+```bash
+# 安装依赖、类型检查、构建与测试
+pnpm install
+pnpm typecheck
+pnpm build
+pnpm test
+
+# 方式一：GitHub Actions 自动发布（需在仓库 Secrets 中配置 NPM_TOKEN）
+# 自动同步升级双包版本、提交并推送 vX.Y.Z 标签，触发 .github/workflows/publish.yml
+pnpm release        # patch
+pnpm release:minor  # minor
+pnpm release:major  # major
+
+# 方式二：本机直接发布（需先以 voeid 账号执行 npm login）
+pnpm publish:local
+```
+
 ## Star 历史
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=mindfold-ai/Trellis&type=Date)](https://star-history.dera.page/#mindfold-ai/Trellis&Date)
+[![Star History Chart](https://star-history.dera.page/svg?repos=Apricity7117/Trellis&type=Date)](https://star-history.dera.page/#Apricity7117/Trellis&Date)
 
-## 社区与资源
+## 相关链接
 
-- [官方文档](https://docs.trytrellis.app/zh)
-- [GitHub Issues](https://github.com/mindfold-ai/Trellis/issues)
-- [Discord](https://discord.com/invite/tWcCZ3aRHc)
-- [技术博客](https://docs.trytrellis.app/zh/blog)
-
-### 联系我们
-
-<p align="center">
-<img src="assets/wx_link11.jpg" alt="微信群" width="260" />
-&nbsp;&nbsp;&nbsp;&nbsp;
-<img src="assets/feishu-group-qr.jpg" alt="飞书话题群" width="260" />
-</p>
+- [项目仓库](https://github.com/Apricity7117/Trellis)
+- [GitHub Issues](https://github.com/Apricity7117/Trellis/issues)
+- [npm CLI 包（@voeid/trellis）](https://www.npmjs.com/package/@voeid/trellis)
+- [npm 核心包（@voeid/trellis-core）](https://www.npmjs.com/package/@voeid/trellis-core)
+- [上游原版文档参考](https://docs.trytrellis.app/zh)
 
 <p align="center">
-<a href="https://github.com/mindfold-ai/Trellis">官方仓库</a> •
-<a href="https://github.com/mindfold-ai/Trellis/blob/main/LICENSE">AGPL-3.0 License</a> •
-由 <a href="https://github.com/mindfold-ai">Mindfold</a> 构建
+<a href="https://github.com/Apricity7117/Trellis">项目仓库</a> •
+<a href="https://github.com/Apricity7117/Trellis/blob/main/LICENSE">AGPL-3.0 License</a> •
+由 <a href="https://github.com/Apricity7117">Apricity7117</a> 持续维护（派生自 <a href="https://github.com/mindfold-ai/Trellis">mindfold-ai/Trellis</a>）
 </p>
