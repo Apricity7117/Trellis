@@ -180,6 +180,8 @@ describe("update() integration", () => {
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "trellis-update-int-"));
     vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
+    vi.mocked(inquirer.prompt).mockReset();
+    vi.mocked(inquirer.prompt).mockResolvedValue({ proceed: true });
     registryDownload.files.clear();
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     const noop = () => {};
@@ -1801,6 +1803,129 @@ describe("update() integration", () => {
         fs.existsSync(projectFile(".agent/workflows/finish-work.md")),
       ).toBe(false);
       expect(fs.existsSync(projectFile(".agent/workflows"))).toBe(false);
+    });
+  });
+
+  describe("--yes / -y non-interactive safe defaults", () => {
+    it("#28 --yes with --migrate auto-accepts safe defaults with zero prompts", async () => {
+      await init({ yes: true, force: true, claude: true, antigravity: true });
+      stageLegacy040Project();
+      clearMigrationTarget();
+
+      // 1. User-modified rename migration item
+      const legacyRenamePath = ".claude/commands/trellis/before-dev.md";
+      const customRenameContent = "## Custom before-dev workflow\n";
+      writeProjectFile(legacyRenamePath, customRenameContent);
+
+      // 2. User-modified delete migration item (0.6.18 Antigravity cleanup)
+      const legacyDeletePath = ".agent/workflows/start.md";
+      const customDeleteContent = "# Custom legacy start workflow\n";
+      writeProjectFile(legacyDeletePath, customDeleteContent);
+
+      // 3. User-modified template conflict file
+      const customManagedContent = "# User modified get_context.py\n";
+      const hashesBefore = readHashesV2(hashFilePath());
+      const originalManagedHash = hashesBefore[MANAGED_FILE];
+      writeProjectFile(MANAGED_FILE, customManagedContent);
+
+      // 4. Unmodified outdated template file (should still auto-update)
+      const autoUpdateFile = `${PATHS.SCRIPTS}/task.py`;
+      const currentAutoUpdateContent = readProjectFile(autoUpdateFile);
+      const staleAutoUpdateContent = "# Stale unmodified task.py\n";
+      writeProjectFile(autoUpdateFile, staleAutoUpdateContent);
+      hashesBefore[autoUpdateFile] = computeHash(staleAutoUpdateContent);
+      writeHashesV2(hashFilePath(), hashesBefore);
+
+      // Fail loudly if any interactive prompt is invoked
+      const promptMock = vi.mocked(inquirer.prompt);
+      promptMock.mockClear();
+      promptMock.mockRejectedValue(
+        new Error("Unexpected interactive prompt in --yes mode"),
+      );
+
+      await update({ yes: true, migrate: true });
+
+      expect(promptMock).not.toHaveBeenCalled();
+
+      // Template conflict skipped: local edits preserved and hash not overwritten
+      expect(readProjectFile(MANAGED_FILE)).toBe(customManagedContent);
+      expect(readHashesV2(hashFilePath())[MANAGED_FILE]).toBe(
+        originalManagedHash,
+      );
+
+      // Unmodified template still auto-updated
+      expect(readProjectFile(autoUpdateFile)).toBe(currentAutoUpdateContent);
+
+      // Modified rename migration: backup-rename completed
+      const renamedTarget = ".claude/skills/trellis-before-dev/SKILL.md";
+      expect(fs.existsSync(projectFile(legacyRenamePath))).toBe(false);
+      expect(fs.existsSync(projectFile(renamedTarget))).toBe(true);
+      expect(readProjectFile(`${renamedTarget}.backup`)).toBe(
+        customRenameContent,
+      );
+
+      // Modified delete migration: inline .backup preserved before deletion
+      expect(fs.existsSync(projectFile(legacyDeletePath))).toBe(false);
+      expect(readProjectFile(`${legacyDeletePath}.backup`)).toBe(
+        customDeleteContent,
+      );
+
+      // Full snapshot backup created and version advanced
+      const trellisEntries = fs.readdirSync(projectFile(DIR_NAMES.WORKFLOW));
+      expect(
+        trellisEntries.some((entry) => entry.startsWith(".backup-")),
+      ).toBe(true);
+      expect(fs.readFileSync(versionFilePath(), "utf-8")).toBe(VERSION);
+    });
+
+    it("#29 --yes defers to explicit strategy flags while covering remaining prompts", async () => {
+      // Sub-case A: --create-new + --yes + --migrate
+      // createNew handles template conflicts (.new), yes handles Proceed? and modified migrations (backup-rename)
+      await init({ yes: true, force: true, antigravity: true });
+      writeProjectFile(`${DIR_NAMES.WORKFLOW}/.version`, "0.6.17");
+
+      const legacyDeletePath = ".agent/workflows/start.md";
+      const customDeleteContent = "# Custom start for create-new + yes\n";
+      writeProjectFile(legacyDeletePath, customDeleteContent);
+
+      const customManagedContent = "# User modified script for create-new\n";
+      writeProjectFile(MANAGED_FILE, customManagedContent);
+
+      const promptMock = vi.mocked(inquirer.prompt);
+      promptMock.mockClear();
+      promptMock.mockRejectedValue(
+        new Error("Unexpected interactive prompt in --create-new --yes mode"),
+      );
+
+      await update({ yes: true, createNew: true, migrate: true });
+
+      expect(promptMock).not.toHaveBeenCalled();
+      expect(readProjectFile(MANAGED_FILE)).toBe(customManagedContent);
+      expect(fs.existsSync(projectFile(`${MANAGED_FILE}.new`))).toBe(true);
+      expect(fs.existsSync(projectFile(legacyDeletePath))).toBe(false);
+      expect(readProjectFile(`${legacyDeletePath}.backup`)).toBe(
+        customDeleteContent,
+      );
+
+      // Sub-case B: --force + --yes + --migrate
+      // force overrides both template conflict (overwrite) and migration (delete without inline .backup)
+      fs.rmSync(projectFile(`${MANAGED_FILE}.new`), { force: true });
+      fs.rmSync(projectFile(`${legacyDeletePath}.backup`), { force: true });
+      writeProjectFile(`${DIR_NAMES.WORKFLOW}/.version`, "0.6.17");
+      writeProjectFile(legacyDeletePath, "# Custom start for force + yes\n");
+      writeProjectFile(MANAGED_FILE, "# User modified script for force\n");
+
+      promptMock.mockClear();
+      await update({ yes: true, force: true, migrate: true });
+
+      expect(promptMock).not.toHaveBeenCalled();
+      expect(readProjectFile(MANAGED_FILE)).not.toBe(
+        "# User modified script for force\n",
+      );
+      expect(fs.existsSync(projectFile(legacyDeletePath))).toBe(false);
+      expect(fs.existsSync(projectFile(`${legacyDeletePath}.backup`))).toBe(
+        false,
+      );
     });
   });
 });

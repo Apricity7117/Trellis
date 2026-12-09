@@ -17,7 +17,7 @@ User-facing contract:
 Two big invariants:
 
 1. **Idempotent**: re-running `trellis update` immediately after a successful run prints `✓ Already up to date!` and writes nothing. If you ever see auto-update churn on a clean re-run, the cause is almost always a placeholder unresolved in `collectTemplateFiles` (see Common Pitfalls).
-2. **User edits are never silently overwritten**. Anything outside Trellis-managed templates is in `PROTECTED_PATHS`; anything inside whose hash differs from the recorded one drops to the conflict prompt or `--force` / `--skip-all` / `--create-new` policy.
+2. **User edits are never silently overwritten**. Anything outside Trellis-managed templates is in `PROTECTED_PATHS`; anything inside whose hash differs from the recorded one drops to the conflict prompt or `--yes` / `--force` / `--skip-all` / `--create-new` policy.
 
 ---
 
@@ -28,6 +28,7 @@ Wired in `cli/index.ts` via Commander:
 ```text
 trellis update
   [--dry-run]            preview only
+  [-y, --yes]            skip all prompts and use safe defaults (Proceed=Yes, conflicts=skip, modified migrations=backup-rename)
   [-f, --force]          overwrite all changed files; also bypasses final "Proceed?" confirm and forces modified migrations
   [-s, --skip-all]       skip all changed files; also auto-skips modified migrations under --migrate
   [-n, --create-new]     write `.new` copies for changed files
@@ -42,6 +43,7 @@ The action handler in `cli/index.ts` constructs `UpdateOptions` and calls `comma
 ```typescript
 interface UpdateOptions {
   dryRun?: boolean;
+  yes?: boolean;
   force?: boolean;
   skipAll?: boolean;
   createNew?: boolean;
@@ -50,7 +52,7 @@ interface UpdateOptions {
 }
 ```
 
-Note that `force` / `skipAll` / `createNew` are mutually exclusive in spirit but the code does not assert mutual exclusivity. They are checked in priority order in `commands/update.ts:promptConflictResolution`. `force` also doubles as "non-interactive" — it skips the global `Proceed?` confirm in `commands/update.ts:update`.
+Note that `force` / `skipAll` / `createNew` are mutually exclusive in spirit but the code does not assert mutual exclusivity. They are checked in priority order in `commands/update.ts:promptConflictResolution` (`force` > `skipAll` > `createNew` > `yes`) and `commands/update.ts:executeMigrations` (`force` > `skipAll` > `yes`). Explicit strategy flags always take precedence over `yes`, while `yes` supplies the safe interactive default for any prompt not covered by an explicit flag (e.g., `--migrate -n -y` writes `.new` for template conflicts and uses `backup-rename` for modified migrations without prompting). All four flags also bypass the global `Proceed?` confirm in `commands/update.ts:update`.
 
 ---
 
@@ -116,6 +118,16 @@ This bucketing is the basis for both the printed plan and the write phase.
 ### `--dry-run`
 
 Runs the full pipeline up to and including the printed plan and breaking-change banner, then returns before the `Proceed?` confirm. No file writes, no backup, no version bump. Combines safely with `--migrate`: `commands/update.ts:update` allows the migration plan to be printed but stops before `executeMigrations` runs. See `update.integration.test.ts > #2 dry run makes no file changes even when changes exist` and `> #23 breaking-change gate allows --dry-run without --migrate`.
+
+### `--yes` / `-y`
+
+Non-interactive safe-defaults mode (mirrors the interactive prompt defaults across all three `inquirer.prompt` sites):
+
+1. **Final confirm** (`commands/update.ts:update`): skip the global `Proceed?` prompt (accept `Yes`).
+2. **Migration mode** (`commands/update.ts:executeMigrations`): for every `confirm`-bucket migration, choose `backup-rename` (writes an inline `<new-path>.backup` or `<path>.backup` copy before renaming/deleting, in addition to the `.trellis/.backup-<timestamp>/` snapshot).
+3. **Conflict resolution** (`commands/update.ts:promptConflictResolution`): for every entry in `changedFiles`, choose `skip` (keep local edits untouched and leave the recorded hash unchanged).
+
+When combined with explicit strategy flags (`--force`, `--skip-all`, `--create-new`), the explicit flag takes precedence on the phase it governs and `--yes` covers any remaining prompt (for example, `trellis update --migrate -n -y` writes `.new` copies for conflicts while using `backup-rename` for modified migrations).
 
 ### `--force` / `-f`
 
@@ -226,7 +238,7 @@ Order of operations in `commands/update.ts:update` (after the `Proceed?` confirm
 
 8. **Version stamp** — `commands/update.ts:updateVersionFile` writes `cliVersion` to `.trellis/.version`.
 
-9. **Hash refresh** — every newly-written file (`newFiles`, `autoUpdateFiles`, overwritten `changedFiles`, plus any `missingAgentsMdHash` entry from `collectMissingAgentsMdHash`) gets its hash recomputed and saved via `utils/template-hash.ts:updateHashes`. `.new` copies and skipped files do NOT get their hash updated — the original file's recorded hash continues to drive the next-update conflict decision.
+9. **Hash refresh** — every newly-written file (`newFiles`, `autoUpdateFiles`, overwritten `changedFiles`, plus any receipt repair entry from `collectUnchangedFileHashRepairs`) gets its hash recomputed and saved via `utils/template-hash.ts:updateHashes`. `collectUnchangedFileHashRepairs` never overwrites an existing hash for managed-block files (`AGENTS.md`, `.github/copilot-instructions.md`) because their merged `newContent` carries repo-owned outside prose. `.new` copies and skipped files do NOT get their hash updated — the original file's recorded hash continues to drive the next-update conflict decision.
 
 10. **Migration task creation** — only when the upgrade crosses a manifest with `breaking: true` AND a non-empty `migrationGuide` (collected via `migrations/index.ts:getMigrationMetadata`). `update()` writes `.trellis/tasks/<MM-DD>-migrate-to-<cliVersion>/` containing `task.json` (built via `utils/task-json.ts:emptyTaskJson`) and `prd.md` listing every guide and AI-instruction block. Skipped if the directory already exists. Assignee is read from `.trellis/.developer` via the strict `name=<value>` regex — DO NOT change this to a raw `.trim()` (see Common Pitfalls).
 

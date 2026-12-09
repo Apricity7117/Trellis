@@ -87,6 +87,7 @@ export {
 
 export interface UpdateOptions {
   dryRun?: boolean;
+  yes?: boolean;
   force?: boolean;
   skipAll?: boolean;
   createNew?: boolean;
@@ -1071,6 +1072,10 @@ function collectUnchangedFileHashRepairs(
   hashes: TemplateHashes,
 ): Map<string, string> {
   const files = new Map<string, string>();
+  const managedBlockPaths = new Set<string>([
+    FILE_NAMES.AGENTS,
+    COPILOT_INSTRUCTIONS_PATH,
+  ]);
 
   for (const file of changes.unchangedFiles) {
     const key = toPosix(file.relativePath);
@@ -1085,6 +1090,13 @@ function collectUnchangedFileHashRepairs(
       if (!shouldExcludeFromHash(key)) {
         files.set(key, file.newContent);
       }
+      continue;
+    }
+
+    // Managed-block files merge repo-owned outside prose into `file.newContent`,
+    // so they remain in `unchangedFiles` even after the repo appends custom
+    // content. Never overwrite an existing recorded hash with the merged bytes.
+    if (managedBlockPaths.has(key)) {
       continue;
     }
 
@@ -1187,6 +1199,9 @@ async function promptConflictResolution(
   }
   if (options.createNew) {
     return "create-new";
+  }
+  if (options.yes) {
+    return "skip";
   }
 
   // Interactive prompt
@@ -1837,12 +1852,13 @@ export function sortMigrationsForExecution(
  *
  * @param options.force - Force migrate modified files without asking
  * @param options.skipAll - Skip all modified files without asking
- * If neither is set, prompts interactively for modified files
+ * @param options.yes - Auto-accept default migration action (backup-rename) for modified files
+ * If none is set, prompts interactively for modified files
  */
 export async function executeMigrations(
   classified: ClassifiedMigrations,
   cwd: string,
-  options: { force?: boolean; skipAll?: boolean },
+  options: { force?: boolean; skipAll?: boolean; yes?: boolean },
   templates: Map<string, string>,
 ): Promise<MigrationResult> {
   const result: MigrationResult = {
@@ -1964,6 +1980,9 @@ export async function executeMigrations(
     } else if (options.skipAll) {
       // Skip mode: skip all modified files
       action = "skip";
+    } else if (options.yes) {
+      // Default-accept mode: preserve inline .backup copy before migrating
+      action = "backup-rename";
     } else {
       // Default: interactive prompt
       action = await promptMigrationAction(item);
@@ -2538,7 +2557,12 @@ export async function update(options: UpdateOptions): Promise<void> {
 
   // Batch-resolution flags are explicit consent for non-interactive runs.
   // Prompting here breaks CI and `node ... update --force --migrate` smoke tests.
-  if (!options.force && !options.skipAll && !options.createNew) {
+  if (
+    !options.force &&
+    !options.skipAll &&
+    !options.createNew &&
+    !options.yes
+  ) {
     const { proceed } = await inquirer.prompt<{ proceed: boolean }>([
       {
         type: "confirm",
@@ -2571,6 +2595,7 @@ export async function update(options: UpdateOptions): Promise<void> {
       {
         force: options.force,
         skipAll: options.skipAll,
+        yes: options.yes,
       },
       templates,
     );
