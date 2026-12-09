@@ -203,13 +203,15 @@ files.set(
 
 > Note: Kilo uses `resolveCommands()` + `resolveSkills()` to generate workflows and skills. No physical template files needed.
 
-**Workflows pattern** (Antigravity):
+**Skills + SessionStart hook pattern** (Antigravity):
 
-| Directory               | Contents                                         |
-| ----------------------- | ------------------------------------------------ |
-| (no template directory) | Antigravity derives from Codex skills at runtime |
+| Directory | Contents |
+| --- | --- |
+| `src/templates/antigravity/` | Root directory |
+| `src/templates/antigravity/index.ts` | Uses `createTemplateReader(import.meta.url)` — exports `getHooksConfig()` |
+| `src/templates/antigravity/hooks.json` | Named hook `"trellis"` registering flat `SessionStart` handler (`{{PYTHON_CMD}} ./hooks/session-start.py`, `timeout: 30`) |
 
-> Note: Antigravity has no physical template files. `collectAntigravityTemplates()` (`antigravity.ts:9-15`) is a single `collectBothTemplates()` call against `src/templates/common/` — commands become `.agent/workflows/{name}.md`, skills become `.agent/skills/trellis-{name}/SKILL.md`. **There is no coupling to Codex**; `.codex/skills/` holds only user content and deleting Trellis's Codex skill templates (2026-08-05) changed nothing here. The config dir is `.agent/workflows` with `.agent/skills` as an extra managed path. Workflows are triggered with `/workflow-name` slash commands.
+> Note: `collectAntigravityTemplates()` (`antigravity.ts`) writes pure skills under `.agent/skills/` via `resolveAllAsSkills(ctx)` + `resolveBundledSkills(ctx)`, ships `session-start.py` under `.agent/hooks/` via `collectSharedHooks(".agent/hooks", "antigravity")`, and writes `.agent/hooks.json`. `configDir` is `".agent"` (`hasPythonHooks: true`, `hasHooks: true`, `agentCapable: false`), so `trellis-start` is filtered out by `filterCommands()` and `.agent/workflows/` is no longer generated (legacy `.agent/workflows/{start,continue,finish-work}.md` are deleted by `migrations/manifests/0.6.18.json`). Session binding uses `ANTIGRAVITY_CONVERSATION_ID` in `active_task.py` rather than a `PreToolUse` shell-ticket hook.
 
 **Copilot pattern** (prompts + hooks):
 
@@ -1097,7 +1099,7 @@ These are now **automatically derived** from the registry:
 | Codex       | `$<skill-name>` / `/skills`                                            | Markdown (`SKILL.md`)                                         | `$finish-work`         |
 | Kiro        | `$<skill-name>` / `/skills`                                            | Markdown (`SKILL.md`)                                         | `$finish-work`         |
 | Qoder       | `/trellis-<name>` (commands) + `$<skill-name>` / `/skills` (workflows) | Markdown (`.md` with frontmatter + `SKILL.md`)                | `/trellis-finish-work` |
-| Antigravity | `/<workflow-name>`                                                     | Markdown (`.md`)                                              | `/finish-work`         |
+| Antigravity | `/trellis-<name>` skills + `SessionStart` hook                          | Markdown (`SKILL.md`) + `hooks.json`                          | `/trellis-finish-work` |
 | CodeBuddy   | `/trellis:xxx`                                                         | Markdown (`.md`)                                              | `/trellis:finish-work` |
 | Copilot     | `/trellis:xxx`                                                         | Markdown (`.prompt.md`)                                       | `/trellis:finish-work` |
 | Droid       | `/trellis:xxx`                                                         | Markdown (`.md`)                                              | `/trellis:finish-work` |
@@ -1117,17 +1119,18 @@ When creating platform templates, ensure references match the platform's interac
 
 Commands emitted by `resolveCommands(ctx)` / `resolveAllAsSkills(ctx)` / `resolveAllAsSkillsNeutral(ctx)` in `src/configurators/shared.ts`:
 
-| Command       | `agentCapable && hasHooks` (13)                                                                                                                                                                                                                | `agentCapable && !hasHooks` (5)                                                                       | `!agentCapable` (3)                                  |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `start`       | ✔ filtered by the shared resolver — SessionStart-style hook injects opening context, user-facing `/start` would be redundant. Pi is the approved exception and re-adds `.pi/prompts/trellis-start.md` because `session_start` is notify-only. | ✅ emitted (skill and/or slash command per platform) — no hook fires, users need an invocable `start` | ✅ emitted — manual equivalent of session-start hook |
-| `continue`    | ✅ emitted                                                                                                                                                                                                                                     | ✅ emitted                                                                                            | ✅ emitted                                           |
-| `finish-work` | ✅ emitted                                                                                                                                                                                                                                     | ✅ emitted                                                                                            | ✅ emitted                                           |
+| Command       | `hasHooks: true` (14)                                                                                                                                                                                                                          | `hasHooks: false` (8)                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `start`       | ✔ filtered by the shared resolver — SessionStart-style hook injects opening context, user-facing `/start` would be redundant. Pi is the approved exception and re-adds `.pi/prompts/trellis-start.md` because `session_start` is notify-only. | ✅ emitted (skill and/or slash command per platform) — no SessionStart hook fires, users need `start` |
+| `continue`    | ✅ emitted                                                                                                                                                                                                                                     | ✅ emitted                                                                                              |
+| `finish-work` | ✅ emitted                                                                                                                                                                                                                                     | ✅ emitted                                                                                              |
 
-**Rule**: filter is by `ctx.agentCapable && ctx.hasHooks` — **both flags required** (changed in 0.6.4; the prior single-flag rule silently dropped `start` from Codex / ZCode / OpenCode / Reasonix). `agentCapable` alone is not a proxy for "has a session-start mechanism" because some agent-capable platforms ship without a SessionStart-equivalent hook and rely on user-invocable `start` instead.
+**Rule**: filter is by `ctx.hasHooks` — platforms with a `SessionStart` hook (including inline `agentCapable: false, hasHooks: true` Antigravity) omit `start`, while platforms with `hasHooks: false` (both agent-capable ones like Codex / OpenCode / DSH / Reasonix / Grok / Kimi and inline ones like Kilo / Devin) keep `start`.
 
 - `agentCapable && hasHooks` (13): `claude-code, cursor, kiro, gemini, qoder, codebuddy, copilot, droid, pi, zcode, trae, omp, snow`
-- `agentCapable && !hasHooks` (5): `opencode, codex, reasonix, grok, kimi` — Codex has a UserPromptSubmit hook but no SessionStart; OpenCode has a `plugins/session-start.js` plugin but registry-`hasHooks` is reserved for the SessionStart-style hook protocol; Reasonix and Grok have neither; Kimi has hooks only in the user-level `~/.kimi-code/config.toml` (no project-level hook file Trellis may write).
-- `!agentCapable` (3): `kilo, antigravity, devin`
+- `!agentCapable && hasHooks` (1): `antigravity`
+- `agentCapable && !hasHooks` (6): `opencode, codex, dsh, reasonix, grok, kimi` — Codex has a UserPromptSubmit hook but no SessionStart; OpenCode has a `plugins/session-start.js` plugin but registry-`hasHooks` is reserved for the SessionStart-style hook protocol; DSH, Reasonix, and Grok have no hooks; Kimi has hooks only in the user-level `~/.kimi-code/config.toml` (no project-level hook file Trellis may write).
+- `!agentCapable && !hasHooks` (2): `kilo, devin`
 
 These three groups are computed from `AI_TOOLS[id].templateContext`; if you change a flag, recount rather than editing one line.
 
@@ -2065,7 +2068,8 @@ The same rule applies to every other hook that's positioned as "repeated reminde
 | -------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Cursor               | No context-injection field on `beforeSubmitPrompt` (row above)                                             |
 | Grok Build, Kimi Code | `hasHooks: false`. Grok 0.2.x was verified not to consume hook stdout `additionalContext`; both are class-2 pull-based |
-| Kilo, Antigravity, Devin | No hook surface and no sub-agents; they get commands + skills only                                     |
+| Antigravity          | Ships `SessionStart` only (`.agent/hooks.json`); no per-turn `PreInvocation` breadcrumb hook is registered |
+| Kilo, Devin          | No hook surface and no sub-agents; they get commands + skills only                                         |
 | Reasonix             | Skill-only, no hook surface                                                                                |
 
 ### CWD Robustness

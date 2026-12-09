@@ -35,6 +35,7 @@ export type SharedHookPlatform =
   | "cursor"
   | "codex"
   | "gemini"
+  | "antigravity"
   | "qoder"
   | "copilot"
   | "codebuddy"
@@ -112,6 +113,10 @@ export const SHARED_HOOKS_BY_PLATFORM: Record<
     "inject-shell-session-context.py",
     "inject-workflow-state.py",
   ],
+  // Antigravity runs inline (agentCapable: false) and passes
+  // ANTIGRAVITY_CONVERSATION_ID into command subprocesses, so only
+  // SessionStart is shipped (no PreToolUse shell-ticket or sub-agent hook).
+  antigravity: ["session-start.py"],
   qoder: [
     "session-start.py",
     "inject-shell-session-context.py",

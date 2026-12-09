@@ -12,7 +12,7 @@ Supported platforms:
 - kilo: Kilo CLI
 - kiro: Kiro Code (skills-based)
 - gemini: Gemini CLI
-- antigravity: Antigravity (workflow-based)
+- antigravity: Antigravity (skills + hooks)
 - devin: Devin (formerly Windsurf; workflow-based)
 - qoder: Qoder
 - codebuddy: CodeBuddy
@@ -184,7 +184,7 @@ class CLIAdapter:
 
         Note:
             Cursor uses prefix naming: .cursor/commands/trellis-<name>.md
-            Antigravity uses workflow directory: .agent/workflows/<name>.md
+            Antigravity uses skill directory: .agent/skills/trellis-<name>/SKILL.md
             Devin uses workflow directory: .devin/workflows/trellis-<name>.md
             Copilot uses prompt files: .github/prompts/<name>.prompt.md
             Pi uses prompt templates: .pi/prompts/trellis-<name>.md
@@ -212,8 +212,8 @@ class CLIAdapter:
                 return commands_dir / f"trellis-{filename}.md"
             return commands_dir / Path(*parts)
 
-        # Kimi: commands are skills under .kimi-code/skills/trellis-<name>/SKILL.md
-        if self.platform == "kimi":
+        # Kimi and Antigravity: commands are skills under <config_dir>/skills/trellis-<name>/SKILL.md
+        if self.platform in ("kimi", "antigravity"):
             skills_dir = self.get_config_dir(project_root) / "skills"
             if not parts:
                 return skills_dir
@@ -233,7 +233,7 @@ class CLIAdapter:
                 return workflow_dir / f"trellis-{filename}"
             return workflow_dir / Path(*parts)
 
-        if self.platform in ("antigravity", "kilo"):
+        if self.platform == "kilo":
             workflow_dir = self.get_config_dir(project_root) / "workflows"
             if not parts:
                 return workflow_dir
@@ -280,7 +280,7 @@ class CLIAdapter:
             Codex: .agents/skills/trellis-<name>/SKILL.md
             Kiro: .kiro/skills/trellis-<name>/SKILL.md
             Gemini: .gemini/commands/trellis/<name>.toml
-            Antigravity: .agent/workflows/<name>.md
+            Antigravity: .agent/skills/trellis-<name>/SKILL.md
             Devin: .devin/workflows/trellis-<name>.md
             Pi: .pi/prompts/trellis-<name>.md
             Others: .{platform}/commands/trellis/<name>.md
@@ -296,7 +296,7 @@ class CLIAdapter:
         elif self.platform == "gemini":
             return f".gemini/commands/trellis/{name}.toml"
         elif self.platform == "antigravity":
-            return f".agent/workflows/{name}.md"
+            return f".agent/skills/trellis-{name}/SKILL.md"
         elif self.platform == "devin":
             return f".devin/workflows/trellis-{name}.md"
         elif self.platform == "kilo":
@@ -781,7 +781,7 @@ def detect_platform(project_root: Path) -> Platform:
     6. .codex exists and no other platform dirs → codex
     7. .kilocode directory exists → kilo
     8. .kiro/skills exists and no other platform dirs → kiro
-    9. .agent/workflows exists and no other platform dirs → antigravity
+    9. .agent/skills, .agent/hooks.json, or legacy .agent/workflows exists and no other platform dirs → antigravity
     10. .devin/workflows (or legacy .windsurf/workflows) exists and no other platform dirs → devin
     11. .codebuddy directory exists → codebuddy
     12. .qoder directory exists → qoder
@@ -861,10 +861,13 @@ def detect_platform(project_root: Path) -> Platform:
     ):
         return "kiro"
 
-    # Check for Antigravity workflow directory only when no other platform config exists
+    # Check for Antigravity config (skills, hooks.json, or legacy workflows)
+    # only when no other platform config exists
     if (
-        project_root / ".agent" / "workflows"
-    ).is_dir() and not _has_other_platform_dir(
+        (project_root / ".agent" / "skills").is_dir()
+        or (project_root / ".agent" / "hooks.json").is_file()
+        or (project_root / ".agent" / "workflows").is_dir()
+    ) and not _has_other_platform_dir(
         project_root, {".agent", ".gemini"}
     ):
         return "antigravity"

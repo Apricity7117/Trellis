@@ -344,4 +344,34 @@ describe("ablate()/restore() integration", () => {
     expect(fs.existsSync(invalidStateRoot)).toBe(false);
     expect(fs.readdirSync(projectDir)).toEqual([]);
   });
+
+  it("#15 antigravity ablate strips trellis hook, preserves user named hook, and restores byte-identically", async () => {
+    await init({ yes: true, antigravity: true, force: true });
+
+    const hooksPath = path.join(projectDir, ".agent", "hooks.json");
+    const hooksObj = JSON.parse(fs.readFileSync(hooksPath, "utf-8")) as Record<
+      string,
+      unknown
+    >;
+    hooksObj["user-audit"] = {
+      SessionStart: [{ type: "command", command: "bash ./hooks/audit.sh" }],
+    };
+    fs.writeFileSync(hooksPath, JSON.stringify(hooksObj, null, 2) + "\n");
+
+    const before = projectFingerprint();
+
+    await ablate({ yes: true });
+    expect(fs.existsSync(path.join(projectDir, ".trellis"))).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(projectDir, ".agent", "hooks", "session-start.py"),
+      ),
+    ).toBe(false);
+    expect(JSON.parse(fs.readFileSync(hooksPath, "utf-8"))).toEqual({
+      "user-audit": hooksObj["user-audit"],
+    });
+
+    await restore({ yes: true });
+    expect(projectFingerprint()).toEqual(before);
+  });
 });

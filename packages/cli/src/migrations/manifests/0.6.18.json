@@ -1,0 +1,25 @@
+{
+  "version": "0.6.18",
+  "description": "Upgrade Antigravity to SessionStart hook and pure skills under .agent/ (remove legacy .agent/workflows/)",
+  "breaking": false,
+  "recommendMigrate": true,
+  "changelog": "**Antigravity Integration Upgrade:**\n- Added Antigravity `SessionStart` hook (`.agent/hooks.json` + `.agent/hooks/session-start.py`) with strict protojson `injectSteps` output and `ANTIGRAVITY_CONVERSATION_ID` session binding.\n- Switched Antigravity to pure skills mode under `.agent/skills/` (including `trellis-continue` and `trellis-finish-work`; `trellis-start` is omitted because `SessionStart` injects startup context).\n- Deprecated and removed legacy `.agent/workflows/{start,continue,finish-work}.md` files.",
+  "migrations": [
+    {
+      "type": "delete",
+      "from": ".agent/workflows/start.md",
+      "description": "Replaced by Antigravity SessionStart hook (.agent/hooks.json)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/workflows/continue.md",
+      "description": "Replaced by .agent/skills/trellis-continue/SKILL.md"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/workflows/finish-work.md",
+      "description": "Replaced by .agent/skills/trellis-finish-work/SKILL.md"
+    }
+  ],
+  "notes": "Run `trellis update --migrate` to remove unmodified legacy `.agent/workflows/*.md` files and clean up the empty `.agent/workflows/` directory."
+}

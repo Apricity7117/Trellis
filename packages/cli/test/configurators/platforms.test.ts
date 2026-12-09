@@ -642,28 +642,36 @@ describe("configurePlatform", () => {
     }
   });
 
-  it("configurePlatform('antigravity') creates .agent/workflows directory", async () => {
+  it("configurePlatform('antigravity') creates .agent/hooks.json, hooks, and pure skills without .agent/workflows", async () => {
     await configurePlatform("antigravity", tmpDir);
-    expect(fs.existsSync(path.join(tmpDir, ".agent", "workflows"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".agent", "hooks.json"))).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".agent", "hooks", "session-start.py"),
+      ),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".agent", "skills"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".agent", "workflows"))).toBe(false);
   });
 
-  it("configurePlatform('antigravity') writes all workflow templates from common source", async () => {
+  it("configurePlatform('antigravity') writes all skills (commands + workflow skills) and omits trellis-start", async () => {
     await configurePlatform("antigravity", tmpDir);
 
-    const expected = resolveCommands(AI_TOOLS.antigravity.templateContext);
-    const workflowsRoot = path.join(tmpDir, ".agent", "workflows");
-    const actualNames = fs
-      .readdirSync(workflowsRoot, { withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name.replace(/\.md$/, ""))
-      .sort();
+    const expected = resolveAllAsSkills(AI_TOOLS.antigravity.templateContext);
+    const skillsRoot = path.join(tmpDir, ".agent", "skills");
 
-    expect(actualNames).toEqual(expected.map((c) => c.name).sort());
+    expect(fs.existsSync(path.join(skillsRoot, "trellis-start"))).toBe(false);
+    expect(
+      fs.existsSync(path.join(skillsRoot, "trellis-continue", "SKILL.md")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(skillsRoot, "trellis-finish-work", "SKILL.md")),
+    ).toBe(true);
 
-    for (const cmd of expected) {
-      const workflowPath = path.join(workflowsRoot, `${cmd.name}.md`);
-      expect(fs.existsSync(workflowPath)).toBe(true);
-      expect(fs.readFileSync(workflowPath, "utf-8")).toBe(cmd.content);
+    for (const skill of expected) {
+      const skillPath = path.join(skillsRoot, skill.name, "SKILL.md");
+      expect(fs.existsSync(skillPath)).toBe(true);
+      expect(fs.readFileSync(skillPath, "utf-8")).toBe(skill.content);
     }
   });
 

@@ -20,3 +20,5 @@ delete process.env.CURSOR_PROJECT_DIR;
 delete process.env.GEMINI_PROJECT_DIR;
 delete process.env.KIRO_PROJECT_DIR;
 delete process.env.COPILOT_PROJECT_DIR;
+delete process.env.ANTIGRAVITY_AGENT;
+delete process.env.ANTIGRAVITY_CONVERSATION_ID;

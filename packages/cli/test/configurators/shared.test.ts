@@ -2,7 +2,9 @@ import { describe, expect, it, afterEach } from "vitest";
 import {
   getPythonCommandForPlatform,
   replacePythonCommandLiterals,
+  resolveAllAsSkills,
   resolveAllAsSkillsNeutral,
+  resolveCommands,
   resolvePlaceholders,
   resolvePlaceholdersNeutral,
   resolveSkillsNeutral,
@@ -614,5 +616,39 @@ describe("wrapWithOmpFrontmatter", () => {
     const content = "# Title\n\nLine 1\n\nLine 2\n\n## Section\n\nMore text.";
     const result = wrapWithOmpFrontmatter("continue", content);
     expect(result).toContain("Line 1\n\nLine 2\n\n## Section\n\nMore text.");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// filterCommands (via resolveCommands / resolveAllAsSkills)
+// ---------------------------------------------------------------------------
+
+describe("command filtering by hasHooks", () => {
+  it("omits start when hasHooks is true even if agentCapable is false (Antigravity)", () => {
+    const ctx = AI_TOOLS.antigravity.templateContext;
+    expect(ctx.agentCapable).toBe(false);
+    expect(ctx.hasHooks).toBe(true);
+
+    const commands = resolveCommands(ctx).map((c) => c.name);
+    expect(commands).not.toContain("start");
+    expect(commands).toContain("continue");
+    expect(commands).toContain("finish-work");
+
+    const skills = resolveAllAsSkills(ctx).map((s) => s.name);
+    expect(skills).not.toContain("trellis-start");
+    expect(skills).toContain("trellis-continue");
+    expect(skills).toContain("trellis-finish-work");
+  });
+
+  it("keeps start when hasHooks is false regardless of agentCapable", () => {
+    const codexSkills = resolveAllAsSkills(AI_TOOLS.codex.templateContext).map(
+      (s) => s.name,
+    );
+    expect(codexSkills).toContain("trellis-start");
+
+    const devinCommands = resolveCommands(AI_TOOLS.devin.templateContext).map(
+      (c) => c.name,
+    );
+    expect(devinCommands).toContain("start");
   });
 });

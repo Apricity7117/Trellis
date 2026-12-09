@@ -57,6 +57,7 @@ _KNOWN_PLATFORMS = {
     "zcode",
     "snow",
     "dsh",
+    "antigravity",
 }
 
 # Every name below records how it was checked. Do NOT add a name by analogy
@@ -127,6 +128,11 @@ _ENV_CONVERSATION_KEYS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # cursor-agent shell. Cursor's other path is the shell ticket below
     # (_lookup_shell_ticket_context_key), which is not Cursor-specific.
     ("cursor", ("CURSOR_CONVERSATION_ID", "CURSOR_CONVERSATIONID")),
+    # REAL in Antigravity CLI, undocumented (verified 2026-12-09 on cli-1.5.27:
+    # exported into run_command subprocesses alongside ANTIGRAVITY_AGENT=1 and
+    # matches SessionStart stdin conversationId). IDE/desktop builds are
+    # unverified; TRELLIS_CONTEXT_ID remains available as an explicit override.
+    ("antigravity", ("ANTIGRAVITY_CONVERSATION_ID",)),
 )
 _ENV_TRANSCRIPT_KEYS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # REAL but HOOK-SCOPE ONLY (verified 2026-08-05): documented for Cursor hook

@@ -169,6 +169,7 @@ def should_skip_injection() -> bool:
         "COPILOT_NON_INTERACTIVE",
         "TRAE_NON_INTERACTIVE",
         "ZCODE_NON_INTERACTIVE",
+        "ANTIGRAVITY_NON_INTERACTIVE",
     ]
     return any(os.environ.get(var) == "1" for var in non_interactive_vars)
 
@@ -218,6 +219,9 @@ def _format_git_state(repo_root: Path) -> str:
 def _detect_platform(input_data: dict) -> str | None:
     if isinstance(input_data.get("cursor_version"), str):
         return "cursor"
+    script_parts = set(Path(sys.argv[0]).resolve().parts)
+    if ".agent" in script_parts:
+        return "antigravity"
     # CLAUDE_PROJECT_DIR is a compatibility alias that several hosts set
     # alongside their own variable — CodeBuddy, ZCode and Trae all do. It must
     # therefore be checked LAST, or every one of them is detected as claude and
@@ -236,13 +240,14 @@ def _detect_platform(input_data: dict) -> str | None:
         "KIRO_PROJECT_DIR": "kiro",
         "COPILOT_PROJECT_DIR": "copilot",
         "TRAE_PROJECT_DIR": "trae",
+        "ANTIGRAVITY_CONVERSATION_ID": "antigravity",
+        "ANTIGRAVITY_AGENT": "antigravity",
         # Last: the shared alias, only meaningful once no vendor key matched.
         "CLAUDE_PROJECT_DIR": "claude",
     }
     for env_name, platform in env_map.items():
         if os.environ.get(env_name):
             return platform
-    script_parts = set(Path(sys.argv[0]).parts)
     if ".claude" in script_parts:
         return "claude"
     if ".cursor" in script_parts:
@@ -819,18 +824,14 @@ def _build_workflow_overview(workflow_path: Path) -> str:
     return "\n".join(out_lines).rstrip()
 
 
-def main():
-    if should_skip_injection():
-        sys.exit(0)
+def _resolve_project_dir(hook_input: dict) -> Path:
+    """Resolve the Trellis repository root from platform env vars or hook payload.
 
-    try:
-        hook_input = json.loads(sys.stdin.read())
-        if not isinstance(hook_input, dict):
-            hook_input = {}
-    except (json.JSONDecodeError, ValueError):
-        hook_input = {}
-
-    # Try platform-specific env vars, hook cwd, fallback to cwd
+    Checks platform-specific `*_PROJECT_DIR` env vars first (preserving legacy
+    precedence), then walks upward for `.trellis/` from valid `cwd`,
+    `workspacePaths`, and the current process directory (handling Antigravity
+    launching hooks with process cwd `.agent/` or empty `cwd`).
+    """
     project_dir_env_vars = [
         "CLAUDE_PROJECT_DIR",
         "QODER_PROJECT_DIR",
@@ -843,14 +844,48 @@ def main():
         "TRAE_PROJECT_DIR",
         "ZCODE_PROJECT_DIR",
     ]
-    project_dir = None
     for var in project_dir_env_vars:
         val = os.environ.get(var)
         if val:
-            project_dir = Path(_normalize_windows_shell_path(val)).resolve()
-            break
-    if project_dir is None:
-        project_dir = Path(_normalize_windows_shell_path(hook_input.get("cwd", "."))).resolve()
+            return Path(_normalize_windows_shell_path(val)).resolve()
+
+    candidates: list[Path] = []
+    raw_cwd = hook_input.get("cwd")
+    if isinstance(raw_cwd, str) and raw_cwd.strip():
+        candidates.append(Path(_normalize_windows_shell_path(raw_cwd.strip())).resolve())
+
+    workspace_paths = hook_input.get("workspacePaths")
+    if isinstance(workspace_paths, list):
+        for ws in workspace_paths:
+            if isinstance(ws, str) and ws.strip():
+                candidates.append(Path(_normalize_windows_shell_path(ws.strip())).resolve())
+
+    candidates.append(Path.cwd().resolve())
+
+    seen: set[Path] = set()
+    for candidate in candidates:
+        for ancestor in (candidate, *candidate.parents):
+            if ancestor in seen:
+                break
+            seen.add(ancestor)
+            if (ancestor / ".trellis").is_dir():
+                return ancestor
+
+    return candidates[0] if candidates else Path(".").resolve()
+
+
+def main():
+    if should_skip_injection():
+        sys.exit(0)
+
+    try:
+        hook_input = json.loads(sys.stdin.read())
+        if not isinstance(hook_input, dict):
+            hook_input = {}
+    except (json.JSONDecodeError, ValueError):
+        hook_input = {}
+
+    project_dir = _resolve_project_dir(hook_input)
 
     trellis_dir = project_dir / ".trellis"
     context_key = _resolve_context_key(trellis_dir, hook_input)
@@ -917,14 +952,36 @@ Context loaded. Follow <task-status>. Load workflow/spec/task details only when 
 
     context_text = output.getvalue()
 
+    platform = _detect_platform(hook_input)
+
     # Kiro (CLI trellis agent agentSpawn) adds a hook's stdout directly to the
     # conversation context — no JSON envelope. Emit the bare overview text.
     # Conditionally isolated: all other platforms keep the JSON path below.
-    if _detect_platform(hook_input) == "kiro":
+    if platform == "kiro":
         print(context_text, flush=True)
         return
 
-    platform = _detect_platform(hook_input)
+    # Antigravity SessionStart parses stdout with strict protojson and fails
+    # open on unknown top-level keys, so emit only the documented injectSteps
+    # envelope.
+    if platform == "antigravity":
+        print(
+            json.dumps(
+                {
+                    "injectSteps": [
+                        {
+                            "systemMessage": {
+                                "systemMessage": context_text,
+                            }
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            ),
+            flush=True,
+        )
+        return
+
     result: dict[str, object] = {
         # Claude Code / Qoder / CodeBuddy / Droid / Gemini / Copilot / Trae /
         # ZCode format.

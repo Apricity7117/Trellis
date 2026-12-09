@@ -345,7 +345,8 @@ rely on categorical breadcrumb invisibility inside sub-agents.
 Hook-inject platforms: claude, cursor, codebuddy, droid, kiro (`agentSpawn`), opencode (JS plugin).
 Pull-prelude platforms: codex, gemini, qoder, copilot.
 Extension-backed platforms: pi.
-Hookless: kilo, antigravity, devin.
+SessionStart-only (no per-turn breadcrumb): cursor, antigravity.
+Hookless: kilo, devin.
 
 **Implication**: sub-agent-required guidance must still be propagated through
 `inject-subagent-context` for hook-inject platforms, `buildPullBasedPrelude` for

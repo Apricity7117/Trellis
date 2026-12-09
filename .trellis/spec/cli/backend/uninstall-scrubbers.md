@@ -20,6 +20,7 @@ Most files Trellis writes are opaque (`.py`, `.md`, `.ts`) — `trellis uninstal
 | `.pi/settings.json` | Trellis adds `enableSkillCommands` plus entries in `extensions`/`skills`/`prompts` arrays; user may have entries of their own |
 | `.codex/config.toml` | Trellis writes documented fallback/hook settings, template comments, and `[agents].max_depth = 1`; user may have added more TOML directives or other `[agents]` keys |
 | `.codex/hooks.json`, `.gemini/settings.json`, `.factory/settings.json`, `.codebuddy/settings.json`, `.qoder/settings.json`, `.github/copilot/hooks.json` | Same hooks-block pattern as `.claude/settings.json` (sometimes flat, sometimes nested) |
+| `.agent/hooks.json` | Antigravity top-level named-hook map (e.g. `"trellis": { "SessionStart": [...] }`) without an outer `hooks` wrapper; user may define sibling named hooks or events |
 
 If `uninstall` simply `rm`-ed these files, the user would lose their own config. If it **left** them alone, the dangling Trellis hook entries would point at deleted scripts and the platform would error on the next session.
 
@@ -53,6 +54,7 @@ Two distinct signatures depending on whether the scrubber needs to know the unin
 | Signature | Used by |
 |-----------|---------|
 | `(content: string, deletedPaths: readonly string[], mode: "nested" \| "flat") → ScrubResult` | `utils/uninstall-scrubbers.ts:scrubHooksJson` |
+| `(content: string, deletedPaths: readonly string[], configBaseDir?: string) → ScrubResult` | `utils/uninstall-scrubbers.ts:scrubAntigravityHooksJson` |
 | `(content: string) → ScrubResult` | `utils/uninstall-scrubbers.ts:scrubOpencodePackageJson`, `:scrubPiSettings`, `:scrubCodexConfigToml` |
 
 Hooks-JSON scrubbers need the delete-set because they identify Trellis hook entries by **whether the entry's command refers to a path being deleted**. The other three identify Trellis content by exact-match values that Trellis-the-configurator hard-codes.
@@ -115,6 +117,18 @@ This rule assumes the Trellis-emitted shape:
 #### Command field fallback
 
 `utils/uninstall-scrubbers.ts:getEntryCommand` reads `command` first, then falls back to `bash`, then `powershell`. Copilot's flat schema uses dual `bash`/`powershell` fields instead of a unified `command`. Either field is enough to identify a Trellis entry; we don't require both to match because Trellis emits the same script path on both fields.
+
+### `utils/uninstall-scrubbers.ts:scrubAntigravityHooksJson`
+
+Scrubs Antigravity's `.agent/hooks.json`, which uses a top-level map of named hooks (no outer `hooks` wrapper) and executes commands with `.agent/` as working directory:
+
+1. Resolve relative trailing command tokens (such as `./hooks/session-start.py` or `hooks/session-start.py`) against `configBaseDir` (default `".agent"`) before comparing against `deletedPaths`.
+2. Walk each top-level named hook object:
+   - Grouped events (`PreToolUse`, `PostToolUse`) filter inner `hooks` arrays and drop emptied matcher blocks.
+   - Flat events (`SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`, etc.) filter matching handlers directly.
+   - Drop an event key only when scrubbing removed entries and emptied the array.
+3. Drop a named hook key only when scrubbing removed at least one handler from it and no event arrays remain (even if metadata like `enabled` was present); untouched user named hooks stay intact.
+4. `fullyEmpty` is true iff `Object.keys(root).length === 0`.
 
 ### `utils/uninstall-scrubbers.ts:scrubOpencodePackageJson`
 

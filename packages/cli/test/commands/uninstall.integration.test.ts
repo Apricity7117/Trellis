@@ -373,4 +373,47 @@ describe("uninstall() integration", () => {
       }
     }
   });
+
+  it("#11 antigravity uninstall deletes pure Trellis .agent/hooks.json and cleans .agent/", async () => {
+    await init({ yes: true, antigravity: true, force: true });
+    expect(fs.existsSync(path.join(tmpDir, ".agent", "hooks.json"))).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".agent", "hooks", "session-start.py")),
+    ).toBe(true);
+
+    await uninstall({ yes: true });
+
+    expect(fs.existsSync(path.join(tmpDir, ".trellis"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, ".agent"))).toBe(false);
+  });
+
+  it("#12 antigravity uninstall strips only trellis hook and preserves user named hook", async () => {
+    await init({ yes: true, antigravity: true, force: true });
+
+    const hooksPath = path.join(tmpDir, ".agent", "hooks.json");
+    const parsed = JSON.parse(fs.readFileSync(hooksPath, "utf-8")) as Record<
+      string,
+      unknown
+    >;
+    parsed["user-guard"] = {
+      PreToolUse: [
+        {
+          matcher: "run_command",
+          hooks: [{ type: "command", command: "bash ./hooks/guard.sh" }],
+        },
+      ],
+    };
+    fs.writeFileSync(hooksPath, JSON.stringify(parsed, null, 2) + "\n");
+
+    await uninstall({ yes: true });
+
+    expect(fs.existsSync(path.join(tmpDir, ".trellis"))).toBe(false);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".agent", "hooks", "session-start.py")),
+    ).toBe(false);
+    expect(fs.existsSync(hooksPath)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(hooksPath, "utf-8"))).toEqual({
+      "user-guard": parsed["user-guard"],
+    });
+  });
 });

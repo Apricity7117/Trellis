@@ -184,6 +184,14 @@ describe("shared-hooks capability table", () => {
     );
   });
 
+  it("antigravity registers only session-start.py and invokes it from .agent/hooks.json", () => {
+    expect([...SHARED_HOOKS_BY_PLATFORM.antigravity]).toEqual([
+      "session-start.py",
+    ]);
+    const files = collectPlatformTemplates("antigravity");
+    expect(files?.get(".agent/hooks.json")).toContain("hooks/session-start.py");
+  });
+
   it("getSharedHookScriptsForPlatform returns exactly the declared set per platform", () => {
     for (const platform of Object.keys(
       SHARED_HOOKS_BY_PLATFORM,

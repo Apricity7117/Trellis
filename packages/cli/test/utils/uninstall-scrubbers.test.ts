@@ -9,6 +9,7 @@
 
 import { describe, it, expect } from "vitest";
 import {
+  scrubAntigravityHooksJson,
   scrubHooksJson,
   scrubOpencodePackageJson,
   scrubPiSettings,
@@ -604,5 +605,212 @@ project_doc_fallback_filenames = ["AGENTS.md"]
     const { content, fullyEmpty } = scrubCodexConfigToml(newTemplate);
     expect(fullyEmpty).toBe(true);
     expect(content.trim()).toBe("");
+  });
+});
+
+describe("scrubAntigravityHooksJson", () => {
+  const ANTIGRAVITY_DELETE_PATHS = [".agent/hooks/session-start.py"];
+
+  it("reports fullyEmpty for pure Trellis .agent/hooks.json with relative ./hooks/ path", () => {
+    const input = {
+      trellis: {
+        SessionStart: [
+          {
+            type: "command",
+            command: "python3 ./hooks/session-start.py",
+            timeout: 30,
+          },
+        ],
+      },
+    };
+
+    const { content, fullyEmpty } = scrubAntigravityHooksJson(
+      JSON.stringify(input, null, 2),
+      ANTIGRAVITY_DELETE_PATHS,
+    );
+    expect(fullyEmpty).toBe(true);
+    expect(JSON.parse(content)).toEqual({});
+  });
+
+  it("drops the trellis named hook even when metadata like enabled remains after removing all events", () => {
+    const input = {
+      trellis: {
+        enabled: true,
+        SessionStart: [
+          {
+            type: "command",
+            command: "python hooks/session-start.py",
+            timeout: 30,
+          },
+        ],
+      },
+    };
+
+    const { content, fullyEmpty } = scrubAntigravityHooksJson(
+      JSON.stringify(input, null, 2),
+      ANTIGRAVITY_DELETE_PATHS,
+    );
+    expect(fullyEmpty).toBe(true);
+    expect(JSON.parse(content)).toEqual({});
+  });
+
+  it("removes only the trellis named hook while preserving user named hooks", () => {
+    const input = {
+      trellis: {
+        SessionStart: [
+          {
+            type: "command",
+            command: "python3 ./hooks/session-start.py",
+            timeout: 30,
+          },
+        ],
+      },
+      "my-lint": {
+        PreToolUse: [
+          {
+            matcher: "run_command",
+            hooks: [{ type: "command", command: "bash ./hooks/lint.sh" }],
+          },
+        ],
+      },
+    };
+
+    const { content, fullyEmpty } = scrubAntigravityHooksJson(
+      JSON.stringify(input, null, 2),
+      ANTIGRAVITY_DELETE_PATHS,
+    );
+    expect(fullyEmpty).toBe(false);
+    expect(JSON.parse(content)).toEqual({
+      "my-lint": input["my-lint"],
+    });
+  });
+
+  it("preserves user handlers inside the same named hook and sibling events", () => {
+    const input = {
+      trellis: {
+        SessionStart: [
+          {
+            type: "command",
+            command: "python3 /Users/me/repo/.agent/hooks/session-start.py",
+            timeout: 30,
+          },
+          {
+            type: "command",
+            command: "python3 ./hooks/user-extra.py",
+            timeout: 10,
+          },
+        ],
+        Stop: [{ type: "command", command: "echo done" }],
+      },
+    };
+
+    const { content, fullyEmpty } = scrubAntigravityHooksJson(
+      JSON.stringify(input, null, 2),
+      ANTIGRAVITY_DELETE_PATHS,
+    );
+    expect(fullyEmpty).toBe(false);
+    expect(JSON.parse(content)).toEqual({
+      trellis: {
+        SessionStart: [
+          {
+            type: "command",
+            command: "python3 ./hooks/user-extra.py",
+            timeout: 10,
+          },
+        ],
+        Stop: [{ type: "command", command: "echo done" }],
+      },
+    });
+  });
+
+  it("scrubs grouped PreToolUse entries while keeping user matcher blocks", () => {
+    const input = {
+      trellis: {
+        PreToolUse: [
+          {
+            matcher: "run_command",
+            hooks: [
+              { type: "command", command: "python3 ./hooks/session-start.py" },
+            ],
+          },
+          {
+            matcher: "write_file",
+            hooks: [{ type: "command", command: "python3 ./hooks/user.py" }],
+          },
+        ],
+      },
+    };
+
+    const { content, fullyEmpty } = scrubAntigravityHooksJson(
+      JSON.stringify(input, null, 2),
+      ANTIGRAVITY_DELETE_PATHS,
+    );
+    expect(fullyEmpty).toBe(false);
+    expect(JSON.parse(content)).toEqual({
+      trellis: {
+        PreToolUse: [
+          {
+            matcher: "write_file",
+            hooks: [{ type: "command", command: "python3 ./hooks/user.py" }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("does NOT strip a user hook that merely mentions a deleted path in a string argument", () => {
+    const input = {
+      "user-log": {
+        SessionStart: [
+          {
+            type: "command",
+            command:
+              'echo "see ./hooks/session-start.py for details" && python3 ./hooks/mine.py',
+          },
+        ],
+      },
+    };
+
+    const { content, fullyEmpty } = scrubAntigravityHooksJson(
+      JSON.stringify(input, null, 2),
+      ANTIGRAVITY_DELETE_PATHS,
+    );
+    expect(fullyEmpty).toBe(false);
+    expect(JSON.parse(content)).toEqual(input);
+  });
+
+  it("handles empty object, malformed JSON, non-object root, and is idempotent", () => {
+    expect(scrubAntigravityHooksJson("{}", ANTIGRAVITY_DELETE_PATHS).fullyEmpty).toBe(
+      true,
+    );
+
+    const broken = "{ not json";
+    expect(scrubAntigravityHooksJson(broken, ANTIGRAVITY_DELETE_PATHS)).toEqual({
+      content: broken,
+      fullyEmpty: false,
+    });
+
+    const arr = "[]";
+    expect(scrubAntigravityHooksJson(arr, ANTIGRAVITY_DELETE_PATHS)).toEqual({
+      content: arr,
+      fullyEmpty: false,
+    });
+
+    const mixed = JSON.stringify({
+      trellis: {
+        SessionStart: [
+          { type: "command", command: "python3 ./hooks/session-start.py" },
+        ],
+      },
+      custom: {
+        SessionStart: [{ type: "command", command: "python3 ./hooks/keep.py" }],
+      },
+    });
+    const once = scrubAntigravityHooksJson(mixed, ANTIGRAVITY_DELETE_PATHS);
+    const twice = scrubAntigravityHooksJson(
+      once.content,
+      ANTIGRAVITY_DELETE_PATHS,
+    );
+    expect(twice).toEqual(once);
   });
 });

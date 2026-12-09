@@ -8911,7 +8911,11 @@ describe("regression: platform additions (beta.9, beta.13, beta.16)", () => {
 
   it("[antigravity] Antigravity platform is registered", () => {
     expect(AI_TOOLS).toHaveProperty("antigravity");
-    expect(AI_TOOLS.antigravity.configDir).toBe(".agent/workflows");
+    expect(AI_TOOLS.antigravity.configDir).toBe(".agent");
+    expect(AI_TOOLS.antigravity.hasPythonHooks).toBe(true);
+    expect(AI_TOOLS.antigravity.templateContext.hasHooks).toBe(true);
+    expect(AI_TOOLS.antigravity.templateContext.agentCapable).toBe(false);
+    expect(AI_TOOLS.antigravity.templateContext.userActionLabel).toBe("Skills");
   });
 
   it("[devin] Devin platform is registered (formerly Windsurf)", () => {

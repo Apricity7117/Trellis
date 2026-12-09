@@ -69,7 +69,8 @@ describe("isManagedPath", () => {
     expect(isManagedPath(".opencode/config.json")).toBe(true);
     expect(isManagedPath(".agents/skills/start/SKILL.md")).toBe(true);
     expect(isManagedPath(".codex/agents/check.toml")).toBe(true);
-    expect(isManagedPath(".agent/workflows/start.md")).toBe(true);
+    expect(isManagedPath(".agent/hooks/session-start.py")).toBe(true);
+    expect(isManagedPath(".agent/skills/trellis-continue/SKILL.md")).toBe(true);
     expect(isManagedPath(".kiro/skills/start/SKILL.md")).toBe(true);
     expect(isManagedPath(".devin/workflows/trellis-start.md")).toBe(true);
     expect(isManagedPath(".github/prompts/start.prompt.md")).toBe(true);
@@ -87,7 +88,7 @@ describe("isManagedPath", () => {
     expect(isManagedPath(".opencode")).toBe(true);
     expect(isManagedPath(".agents/skills")).toBe(true);
     expect(isManagedPath(".codex")).toBe(true);
-    expect(isManagedPath(".agent/workflows")).toBe(true);
+    expect(isManagedPath(".agent")).toBe(true);
     expect(isManagedPath(".kiro/skills")).toBe(true);
     expect(isManagedPath(".devin/workflows")).toBe(true);
     expect(isManagedPath(".github/prompts")).toBe(true);
@@ -110,7 +111,7 @@ describe("isManagedPath", () => {
     expect(isManagedPath(".opencode-v2")).toBe(false);
     expect(isManagedPath(".agents/skills-backup")).toBe(false);
     expect(isManagedPath(".codex-backup")).toBe(false);
-    expect(isManagedPath(".agent/workflows-backup")).toBe(false);
+    expect(isManagedPath(".agent-backup")).toBe(false);
     expect(isManagedPath(".kiro/skills-backup")).toBe(false);
     expect(isManagedPath(".devin/workflows-backup")).toBe(false);
     expect(isManagedPath(".github/prompts-backup")).toBe(false);
@@ -144,7 +145,7 @@ describe("isManagedPath", () => {
     expect(isManagedPath(".trellis\\spec\\backend")).toBe(true);
     expect(isManagedPath(".agents\\skills\\start\\SKILL.md")).toBe(true);
     expect(isManagedPath(".codex\\agents\\check.toml")).toBe(true);
-    expect(isManagedPath(".agent\\workflows\\start.md")).toBe(true);
+    expect(isManagedPath(".agent\\hooks\\session-start.py")).toBe(true);
     expect(isManagedPath(".kiro\\skills\\start\\SKILL.md")).toBe(true);
     expect(isManagedPath(".devin\\workflows\\trellis-start.md")).toBe(true);
     expect(isManagedPath(".github\\prompts\\start.prompt.md")).toBe(true);
@@ -428,6 +429,21 @@ describe("collectPlatformTemplates", () => {
     expect(result?.has(".pi/agents/trellis-implement.md")).toBe(true);
     expect(result?.has(".pi/extensions/trellis/index.ts")).toBe(true);
     expect(result?.has(".pi/settings.json")).toBe(true);
+  });
+
+  it("antigravity collectTemplates includes hooks.json, session-start.py, and pure skills without workflows or start", () => {
+    const result = collectPlatformTemplates("antigravity");
+    expect(result).toBeInstanceOf(Map);
+    expect(result?.has(".agent/hooks.json")).toBe(true);
+    expect(result?.has(".agent/hooks/session-start.py")).toBe(true);
+    expect(result?.has(".agent/skills/trellis-continue/SKILL.md")).toBe(true);
+    expect(result?.has(".agent/skills/trellis-finish-work/SKILL.md")).toBe(true);
+    expect(result?.has(".agent/skills/trellis-start/SKILL.md")).toBe(false);
+    expect(
+      [...(result?.keys() ?? [])].some((key) =>
+        key.startsWith(".agent/workflows/"),
+      ),
+    ).toBe(false);
   });
 
   it("zcode collectTemplates includes only .zcode-owned skills", () => {

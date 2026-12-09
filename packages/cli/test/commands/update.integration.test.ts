@@ -75,6 +75,8 @@ import {
   collectSkillTemplates,
 } from "../../src/configurators/shared.js";
 import { AI_TOOLS } from "../../src/types/ai-tools.js";
+import { getConfiguredPlatforms } from "../../src/configurators/index.js";
+import { getMigrationsForVersion } from "../../src/migrations/index.js";
 
 // A managed template file that update always handles (Python script)
 const MANAGED_FILE = `${PATHS.SCRIPTS}/get_context.py`;
@@ -1704,6 +1706,101 @@ describe("update() integration", () => {
           computeHash(readProjectFile(relativePath)),
         );
       }
+    });
+  });
+
+  describe("legacy Antigravity upgrade (v0.6.17 workflows → v0.6.18 hooks + pure skills)", () => {
+    it("detects legacy .agent/workflows + .agent/skills install, adds hooks & command skills, and migrates old workflows via 0.6.18 manifest", async () => {
+      // Bootstrap a minimal Antigravity project, then reshape it to match a v0.6.17 install.
+      await init({ yes: true, antigravity: true });
+
+      // Remove new-style files introduced in 0.6.18
+      fs.rmSync(projectFile(".agent/hooks.json"), { force: true });
+      fs.rmSync(projectFile(".agent/hooks"), { recursive: true, force: true });
+      fs.rmSync(projectFile(".agent/skills/trellis-continue"), {
+        recursive: true,
+        force: true,
+      });
+      fs.rmSync(projectFile(".agent/skills/trellis-finish-work"), {
+        recursive: true,
+        force: true,
+      });
+
+      // Stage legacy v0.6.17 .agent/workflows/*.md files and hashes
+      const legacyStart = "# Legacy Antigravity start\n";
+      const legacyContinue = "# Legacy Antigravity continue\n";
+      const legacyFinish = "# Legacy Antigravity finish-work\n";
+      writeProjectFile(".agent/workflows/start.md", legacyStart);
+      writeProjectFile(".agent/workflows/continue.md", legacyContinue);
+      writeProjectFile(".agent/workflows/finish-work.md", legacyFinish);
+
+      const hashes = readHashesV2(hashFilePath());
+      delete hashes[".agent/hooks.json"];
+      delete hashes[".agent/hooks/session-start.py"];
+      delete hashes[".agent/skills/trellis-continue/SKILL.md"];
+      delete hashes[".agent/skills/trellis-finish-work/SKILL.md"];
+      hashes[".agent/workflows/start.md"] = computeHash(legacyStart);
+      hashes[".agent/workflows/continue.md"] = computeHash(legacyContinue);
+      hashes[".agent/workflows/finish-work.md"] = computeHash(legacyFinish);
+      writeHashesV2(hashFilePath(), hashes);
+      writeProjectFile(`${DIR_NAMES.WORKFLOW}/.version`, "0.6.17");
+
+      // Legacy install must still be detected as Antigravity under configDir=".agent"
+      expect(getConfiguredPlatforms(tmpDir).has("antigravity")).toBe(true);
+
+      // Regular update adds new hooks and command skills while preserving migration hashes
+      await update({ force: true });
+      expect(fs.existsSync(projectFile(".agent/hooks.json"))).toBe(true);
+      expect(fs.existsSync(projectFile(".agent/hooks/session-start.py"))).toBe(
+        true,
+      );
+      expect(
+        fs.existsSync(projectFile(".agent/skills/trellis-continue/SKILL.md")),
+      ).toBe(true);
+      expect(
+        fs.existsSync(
+          projectFile(".agent/skills/trellis-finish-work/SKILL.md"),
+        ),
+      ).toBe(true);
+      expect(
+        fs.existsSync(projectFile(".agent/skills/trellis-start/SKILL.md")),
+      ).toBe(false);
+
+      // Legacy workflow hashes survived pruneOrphanManifestKeys because 0.6.18.json references them
+      const postUpdateHashes = readHashesV2(hashFilePath());
+      expect(postUpdateHashes[".agent/workflows/start.md"]).toBe(
+        computeHash(legacyStart),
+      );
+
+      // Run 0.6.18 delete migrations directly: unmodified files auto-delete and empty dir is cleaned
+      const migrations = getMigrationsForVersion("0.6.17", "0.6.18");
+      expect(migrations.map((m) => m.from).sort()).toEqual([
+        ".agent/workflows/continue.md",
+        ".agent/workflows/finish-work.md",
+        ".agent/workflows/start.md",
+      ]);
+
+      const emptyTemplates = new Map<string, string>();
+      const plan = classifyMigrations(
+        migrations,
+        tmpDir,
+        postUpdateHashes,
+        emptyTemplates,
+      );
+      expect(plan.auto).toHaveLength(3);
+      expect(plan.confirm).toHaveLength(0);
+
+      await executeMigrations(plan, tmpDir, { force: false }, emptyTemplates);
+      expect(fs.existsSync(projectFile(".agent/workflows/start.md"))).toBe(
+        false,
+      );
+      expect(fs.existsSync(projectFile(".agent/workflows/continue.md"))).toBe(
+        false,
+      );
+      expect(
+        fs.existsSync(projectFile(".agent/workflows/finish-work.md")),
+      ).toBe(false);
+      expect(fs.existsSync(projectFile(".agent/workflows"))).toBe(false);
     });
   });
 });

@@ -12,6 +12,7 @@
  * does not matter — we just look for the manifest-relative file path.
  */
 
+import path from "node:path";
 import { getConfigTemplate as getCodexConfigTemplate } from "../templates/codex/index.js";
 
 export interface ScrubResult {
@@ -36,17 +37,35 @@ export interface ScrubResult {
 function commandMatchesDeletedPath(
   command: string,
   deletedPaths: readonly string[],
+  configBaseDir?: string,
 ): boolean {
   const trimmed = command.trim();
   if (trimmed.length === 0) return false;
 
   const tokens = trimmed.split(/\s+/);
-  const lastToken = tokens[tokens.length - 1].replace(/^["']|["']$/g, "");
+  const lastToken = tokens[tokens.length - 1]
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\/g, "/");
   if (lastToken.length === 0) return false;
 
-  for (const p of deletedPaths) {
-    if (lastToken === p || lastToken.endsWith("/" + p)) {
-      return true;
+  const candidates = [lastToken];
+  if (
+    configBaseDir &&
+    !path.posix.isAbsolute(lastToken) &&
+    !/^[A-Za-z]:\//.test(lastToken) &&
+    lastToken !== configBaseDir &&
+    !lastToken.startsWith(`${configBaseDir}/`)
+  ) {
+    candidates.push(
+      path.posix.normalize(path.posix.join(configBaseDir, lastToken)),
+    );
+  }
+
+  for (const candidate of candidates) {
+    for (const p of deletedPaths) {
+      if (candidate === p || candidate.endsWith("/" + p)) {
+        return true;
+      }
     }
   }
   return false;
@@ -193,6 +212,124 @@ export function scrubHooksJson(
     delete root.hooks;
   } else {
     root.hooks = hooksObj;
+  }
+
+  const fullyEmpty = Object.keys(root).length === 0;
+  return {
+    content: JSON.stringify(root, null, 2) + "\n",
+    fullyEmpty,
+  };
+}
+
+const ANTIGRAVITY_GROUPED_EVENTS = new Set(["PreToolUse", "PostToolUse"]);
+
+/**
+ * Scrub Antigravity's named-hook `.agent/hooks.json`.
+ *
+ * Antigravity uses a top-level map of named hooks (no outer `hooks` wrapper):
+ *   `{ "<hookName>": { "SessionStart": [{ type, command, timeout }], "PreToolUse": [{ matcher, hooks: [...] }] } }`
+ * Commands run with `hooks.json`'s directory (`.agent/`) as cwd, so relative
+ * script paths like `./hooks/session-start.py` are resolved against
+ * `configBaseDir` before matching against `deletedPaths`.
+ *
+ * Only named hooks from which at least one Trellis handler was removed are
+ * dropped when they have no remaining event arrays; untouched user-owned
+ * named hooks and sibling events are preserved intact.
+ */
+export function scrubAntigravityHooksJson(
+  content: string,
+  deletedPaths: readonly string[],
+  configBaseDir = ".agent",
+): ScrubResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return { content, fullyEmpty: false };
+  }
+
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { content, fullyEmpty: false };
+  }
+
+  const root = parsed as Record<string, unknown>;
+
+  for (const hookName of Object.keys(root)) {
+    const hookConfig = root[hookName];
+    if (
+      hookConfig === null ||
+      typeof hookConfig !== "object" ||
+      Array.isArray(hookConfig)
+    ) {
+      continue;
+    }
+
+    const hookObj = hookConfig as Record<string, unknown>;
+    let removedAnyFromHook = false;
+
+    for (const eventName of Object.keys(hookObj)) {
+      const eventArr = hookObj[eventName];
+      if (!Array.isArray(eventArr)) continue;
+
+      let removedFromEvent = false;
+      const filteredEvent: unknown[] = [];
+      const isGrouped = ANTIGRAVITY_GROUPED_EVENTS.has(eventName);
+
+      for (const entry of eventArr) {
+        if (
+          isGrouped &&
+          entry !== null &&
+          typeof entry === "object" &&
+          Array.isArray((entry as Record<string, unknown>).hooks)
+        ) {
+          const matcherBlock = entry as Record<string, unknown>;
+          const inner = matcherBlock.hooks as unknown[];
+          const filteredInner = inner.filter((sub) => {
+            const cmd = getEntryCommand(sub);
+            return !(
+              cmd !== null &&
+              commandMatchesDeletedPath(cmd, deletedPaths, configBaseDir)
+            );
+          });
+          if (filteredInner.length < inner.length) {
+            removedFromEvent = true;
+            removedAnyFromHook = true;
+          }
+          if (filteredInner.length === 0) {
+            continue;
+          }
+          filteredEvent.push({ ...matcherBlock, hooks: filteredInner });
+        } else {
+          const cmd = getEntryCommand(entry);
+          if (
+            cmd !== null &&
+            commandMatchesDeletedPath(cmd, deletedPaths, configBaseDir)
+          ) {
+            removedFromEvent = true;
+            removedAnyFromHook = true;
+            continue;
+          }
+          filteredEvent.push(entry);
+        }
+      }
+
+      if (removedFromEvent && filteredEvent.length === 0) {
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete hookObj[eventName];
+      } else if (removedFromEvent) {
+        hookObj[eventName] = filteredEvent;
+      }
+    }
+
+    if (removedAnyFromHook) {
+      const hasRemainingEvents = Object.values(hookObj).some((v) =>
+        Array.isArray(v),
+      );
+      if (!hasRemainingEvents) {
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete root[hookName];
+      }
+    }
   }
 
   const fullyEmpty = Object.keys(root).length === 0;
