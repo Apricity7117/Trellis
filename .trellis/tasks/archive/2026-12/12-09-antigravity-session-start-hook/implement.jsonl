@@ -1,8 +1,0 @@
-{"file": ".trellis/spec/cli/backend/platform-integration.md", "reason": "Platform registry, configurator, shared-hooks capability table, and hook wiring conventions"}
-{"file": ".trellis/spec/cli/backend/configurator-shared.md", "reason": "shared.ts helpers, filterCommands, resolveAllAsSkills, and template map invariants"}
-{"file": ".trellis/spec/cli/backend/script-conventions.md", "reason": "Python 3.9+ hook and script conventions, Windows UTF-8 setup, and dual-tree parity"}
-{"file": ".trellis/spec/cli/backend/uninstall-scrubbers.md", "reason": "Pure scrubber contract for structured hooks.json files used by uninstall and ablate"}
-{"file": ".trellis/spec/cli/backend/migrations.md", "reason": "Migration manifest format, delete entries, and manifest ownership contract"}
-{"file": ".trellis/spec/cli/backend/filesystem-safety.md", "reason": "Dogfood dual-tree sync and destructive-op ownership rules"}
-{"file": ".trellis/spec/cli/unit-test/conventions.md", "reason": "Vitest naming, assertion patterns, and minimal mocking rules"}
-{"file": ".trellis/spec/cli/unit-test/integration-patterns.md", "reason": "Function-level integration test patterns for init, update, uninstall, and ablate"}

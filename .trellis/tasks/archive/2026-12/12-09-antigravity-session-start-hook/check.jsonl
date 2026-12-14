@@ -1,6 +1,0 @@
-{"file": ".trellis/spec/cli/backend/quality-guidelines.md", "reason": "Backend code quality standards and forbidden patterns"}
-{"file": ".trellis/spec/cli/backend/platform-integration.md", "reason": "Verify Antigravity registry, shared-hooks wiring, and timeout invariants"}
-{"file": ".trellis/spec/cli/backend/uninstall-scrubbers.md", "reason": "Verify scrubAntigravityHooksJson preserves user named hooks and handles empty files"}
-{"file": ".trellis/spec/cli/backend/filesystem-safety.md", "reason": "Verify dual-tree script parity and safe managed removal"}
-{"file": ".trellis/spec/cli/backend/workflow-state-contract.md", "reason": "Verify session-start and workflow-state contracts remain intact across platforms"}
-{"file": ".trellis/spec/cli/unit-test/conventions.md", "reason": "Verify test coverage, isolation, and minimal mocking"}
