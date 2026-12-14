@@ -1,22 +1,5 @@
 /**
- * Trellis workflow templates
- *
- * These are GENERIC templates for user projects.
- * Do NOT use Trellis project's own .trellis/ directory (which may be customized).
- *
- * Directory structure:
- *   trellis/
- *   ├── scripts/
- *   │   ├── __init__.py
- *   │   ├── common/           # Shared utilities (Python)
- *   │   └── *.py              # Main scripts (Python)
- *   ├── agents/                # Channel runtime agent definitions
- *   │   └── *.md               # Loaded by `trellis channel spawn --agent <name>`
- *   ├── scripts-shell-archive/ # Archived shell scripts (for reference)
- *   ├── workflow.md           # Workflow guide
- *   ├── config.yaml            # Trellis configuration
- *   ├── gitignore.txt         # .gitignore content
- *   └── gitattributes.txt     # project-root .gitattributes content
+ * Trellis workflow templates（轻量主线版，保留静默可选的 workflow.md 与 channel agents 导出）。
  */
 
 import { readFileSync } from "node:fs";
@@ -38,18 +21,13 @@ export const commonInit = readTemplate("scripts/common/__init__.py");
 export const commonPaths = readTemplate("scripts/common/paths.py");
 export const commonDeveloper = readTemplate("scripts/common/developer.py");
 export const commonGitContext = readTemplate("scripts/common/git_context.py");
-export const commonTaskQueue = readTemplate("scripts/common/task_queue.py");
-export const commonTaskUtils = readTemplate("scripts/common/task_utils.py");
 export const commonActiveTask = readTemplate("scripts/common/active_task.py");
-export const commonCliAdapter = readTemplate("scripts/common/cli_adapter.py");
 export const commonConfig = readTemplate("scripts/common/config.py");
 export const commonIo = readTemplate("scripts/common/io.py");
 export const commonLog = readTemplate("scripts/common/log.py");
 export const commonGit = readTemplate("scripts/common/git.py");
 export const commonTypes = readTemplate("scripts/common/types.py");
 export const commonTasks = readTemplate("scripts/common/tasks.py");
-export const commonTaskContext = readTemplate("scripts/common/task_context.py");
-export const commonTaskStore = readTemplate("scripts/common/task_store.py");
 export const commonSessionContext = readTemplate(
   "scripts/common/session_context.py",
 );
@@ -63,6 +41,12 @@ export const commonTrellisConfig = readTemplate(
   "scripts/common/trellis_config.py",
 );
 export const commonSafeCommit = readTemplate("scripts/common/safe_commit.py");
+export const commonKnowledgeCatalog = readTemplate(
+  "scripts/common/knowledge_catalog.py",
+);
+export const commonRecordingLock = readTemplate(
+  "scripts/common/recording_lock.py",
+);
 
 // Python scripts - main
 export const getDeveloperScript = readTemplate("scripts/get_developer.py");
@@ -71,52 +55,42 @@ export const taskScript = readTemplate("scripts/task.py");
 export const getContextScript = readTemplate("scripts/get_context.py");
 export const addSessionScript = readTemplate("scripts/add_session.py");
 
-// Configuration files
+// Configuration files（workflow.md 留给静默可选的 `trellis workflow` 使用）
 export const workflowMdTemplate = readTemplate("workflow.md");
 export const configYamlTemplate = readTemplate("config.yaml");
 export const gitignoreTemplate = readTemplate("gitignore.txt");
 export const gitattributesTemplate = readTemplate("gitattributes.txt");
 
-// Channel runtime agent definitions (loaded by
-// `packages/cli/src/commands/channel/agent-loader.ts` from `.trellis/agents/`).
-// These are platform-agnostic Trellis runtime files dispatched at `trellis init`
-// and refreshed by `trellis update`.
+// Channel runtime agent definitions（留给静默可选的 `trellis channel` 使用）
 export const implementAgentTemplate = readTemplate("agents/implement.md");
 export const checkAgentTemplate = readTemplate("agents/check.md");
 
 /**
- * Get all script templates as a map of relative path to content
+ * 获取全部内置脚本模板映射（init 与 update 单一事实源）。
  */
 export function getAllScripts(): Map<string, string> {
   const scripts = new Map<string, string>();
 
-  // Package init
   scripts.set("__init__.py", scriptsInit);
-
-  // Common
   scripts.set("common/__init__.py", commonInit);
   scripts.set("common/paths.py", commonPaths);
   scripts.set("common/developer.py", commonDeveloper);
   scripts.set("common/git_context.py", commonGitContext);
-  scripts.set("common/task_queue.py", commonTaskQueue);
-  scripts.set("common/task_utils.py", commonTaskUtils);
   scripts.set("common/active_task.py", commonActiveTask);
-  scripts.set("common/cli_adapter.py", commonCliAdapter);
   scripts.set("common/config.py", commonConfig);
   scripts.set("common/io.py", commonIo);
   scripts.set("common/log.py", commonLog);
   scripts.set("common/git.py", commonGit);
   scripts.set("common/types.py", commonTypes);
   scripts.set("common/tasks.py", commonTasks);
-  scripts.set("common/task_context.py", commonTaskContext);
-  scripts.set("common/task_store.py", commonTaskStore);
   scripts.set("common/session_context.py", commonSessionContext);
   scripts.set("common/packages_context.py", commonPackagesContext);
   scripts.set("common/workflow_phase.py", commonWorkflowPhase);
   scripts.set("common/trellis_config.py", commonTrellisConfig);
   scripts.set("common/safe_commit.py", commonSafeCommit);
+  scripts.set("common/knowledge_catalog.py", commonKnowledgeCatalog);
+  scripts.set("common/recording_lock.py", commonRecordingLock);
 
-  // Main
   scripts.set("get_developer.py", getDeveloperScript);
   scripts.set("init_developer.py", initDeveloperScript);
   scripts.set("task.py", taskScript);
@@ -127,12 +101,7 @@ export function getAllScripts(): Map<string, string> {
 }
 
 /**
- * Get all channel runtime agent definitions as a map of relative path
- * (under `.trellis/agents/`) to content.
- *
- * Consumed by `trellis init` (to dispatch on first install) and by
- * `trellis update` (to backfill missing files and surface conflicts on edited
- * ones via the standard hash machinery).
+ * 获取静默可选的 channel runtime agent 定义。
  */
 export function getAllAgents(): Map<string, string> {
   const agents = new Map<string, string>();

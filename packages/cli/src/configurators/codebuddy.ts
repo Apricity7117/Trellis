@@ -4,18 +4,10 @@ import {
   collectBothTemplates,
   collectSharedHooks,
 } from "./shared.js";
-import {
-  getAllAgents,
-  getSettingsTemplate,
-} from "../templates/codebuddy/index.js";
+import { getSettingsTemplate } from "../templates/codebuddy/index.js";
 
 /**
- * The CodeBuddy file set — written at init and diffed by `trellis update`.
- * - commands/trellis/ — start + finish-work as slash commands
- * - skills/trellis-{name}/SKILL.md — auto-triggered skills from `common/skills/`
- * - agents/{name}.md — sub-agent definitions
- * - hooks/*.py — shared hook scripts
- * - settings.json — hook configuration
+ * 收集 CodeBuddy 受管文件集合（仅保留瘦身 SessionStart 钩子与轻量命令/技能）。
  */
 export function collectCodebuddyTemplates(): Map<string, string> {
   const files = collectBothTemplates(
@@ -23,9 +15,6 @@ export function collectCodebuddyTemplates(): Map<string, string> {
     (n) => `.codebuddy/commands/trellis/${n}.md`,
     ".codebuddy/skills",
   );
-  for (const agent of getAllAgents()) {
-    files.set(`.codebuddy/agents/${agent.name}.md`, agent.content);
-  }
   for (const [k, v] of collectSharedHooks(".codebuddy/hooks", "codebuddy")) {
     files.set(k, v);
   }

@@ -217,19 +217,13 @@ export const AI_TOOLS: Record<AITool, AIToolConfig> = {
     configDir: ".opencode",
     cliFlag: "opencode",
     defaultChecked: false,
-    // hasHooks: false — OpenCode has no session-start hook. The pre-v0.5.0
-    // `.opencode/commands/trellis/start.md` deprecation in
-    // migrations/manifests/0.5.0-beta.0.json assumed a hook would replace it;
-    // that never happened for OpenCode, so `resolveCommands`/`filterCommands`
-    // (see configurators/shared.ts) still generate `/start` as the live
-    // fallback command for this `agentCapable && !hasHooks` platform.
     hasPythonHooks: false,
     templateContext: {
       cmdRefPrefix: "/trellis:",
       executorAI: "Bash scripts or Task calls",
       userActionLabel: "Slash commands",
       agentCapable: true,
-      hasHooks: false,
+      hasHooks: true,
       cliFlag: "opencode",
     },
   },
@@ -246,7 +240,7 @@ export const AI_TOOLS: Record<AITool, AIToolConfig> = {
       executorAI: "Bash scripts or tool calls",
       userActionLabel: "Skills",
       agentCapable: true,
-      hasHooks: false,
+      hasHooks: true,
       cliFlag: "codex",
     },
   },
@@ -303,7 +297,9 @@ export const AI_TOOLS: Record<AITool, AIToolConfig> = {
   antigravity: {
     name: "Antigravity",
     templateDirs: ["common", "antigravity"],
-    configDir: ".agent",
+    configDir: ".agents/hooks/trellis",
+    supportsAgentSkills: true,
+    extraManagedPaths: [".agents/hooks.json", ".agent"],
     cliFlag: "antigravity",
     defaultChecked: false,
     hasPythonHooks: true,

@@ -1,22 +1,18 @@
-/**
- * Qoder templates
- *
- * These are GENERIC templates for user projects.
- *
- * Directory structure:
- *   qoder/
- *   ├── agents/         # Multi-agent pipeline agents
- *   └── settings.json   # Settings configuration
- */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import {
-  createTemplateReader,
-  type AgentTemplate,
-  type HookTemplate,
-} from "../template-utils.js";
-export type { AgentTemplate, HookTemplate };
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
-const { listMdAgents, getSettings } = createTemplateReader(import.meta.url);
+export interface TemplateFile {
+  targetPath: string;
+  content: string;
+}
 
-export const getAllAgents = (): AgentTemplate[] => listMdAgents();
-export const getSettingsTemplate = (): HookTemplate => getSettings();
+export function getSettingsTemplate(): TemplateFile {
+  return {
+    targetPath: "settings.json",
+    content: readFileSync(join(__dirname, "settings.json"), "utf-8"),
+  };
+}

@@ -1,16 +1,10 @@
-/**
- * Gemini CLI templates
- *
- * Directory structure:
- *   gemini/
- *   ├── agents/        # Sub-agent definitions
- *   └── settings.json  # Settings configuration
- */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { createTemplateReader, type AgentTemplate } from "../template-utils.js";
-export type { AgentTemplate };
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
-const { listMdAgents, getConfig } = createTemplateReader(import.meta.url);
-
-export const getAllAgents = (): AgentTemplate[] => listMdAgents();
-export const getSettingsTemplate = (): string => getConfig("settings.json");
+export function getSettingsTemplate(): string {
+  return readFileSync(join(__dirname, "settings.json"), "utf-8");
+}

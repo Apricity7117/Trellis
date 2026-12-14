@@ -1,16 +1,15 @@
 /**
- * Regression guard for default hook timeouts (GitHub issue #267).
+ * Regression guard for default SessionStart hook timeouts (GitHub issue #267).
  *
- * Windows Python cold start + session-start.py + nested subprocess calls
- * routinely exceed 10s, causing silent SessionStart drops. The defaults were
- * bumped from 10/5 seconds to 30/15 seconds across all hook-based platforms
- * (gemini uses milliseconds: 30000/15000). This test iterates the platform
- * config list dynamically so future drift surfaces immediately.
+ * Windows Python cold start + session-start.py routinely exceed 10s, so all
+ * hook-based platforms pin SessionStart timeout >= 30s (30000ms on Gemini)
+ * and no longer register per-turn UserPromptSubmit/BeforeAgent hooks.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildAntigravityHooksJson } from "../../src/utils/antigravity-hooks.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const TEMPLATES_ROOT = join(
@@ -21,135 +20,96 @@ const TEMPLATES_ROOT = join(
   "templates",
 );
 
-/**
- * Per-platform hook config descriptor.
- *
- * - `sessionStartEvent`: null when the platform has no SessionStart hook
- *   (codex). Used to look up entries in `parsed.hooks[event]`.
- * - `userPromptEvent`: event key for the inject-workflow-state hook (varies:
- *   `UserPromptSubmit`, `BeforeAgent`, `userPromptSubmitted`,
- *   `beforeSubmitPrompt`).
- * - `sessionStartTimeoutField` / `userPromptTimeoutField`: usually "timeout";
- *   copilot uses `timeoutSec` for its userPromptSubmitted event only.
- * - `unit`: "ms" for gemini; "s" for everything else.
- *
- * Add new hook-based platforms here when introduced.
- */
 const PLATFORM_HOOK_CONFIGS = [
   {
     platform: "claude",
-    path: "claude/settings.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "claude/settings.json"), "utf-8"),
     schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
+    event: "SessionStart",
     unit: "s",
   },
   {
     platform: "codebuddy",
-    path: "codebuddy/settings.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "codebuddy/settings.json"), "utf-8"),
     schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
+    event: "SessionStart",
     unit: "s",
   },
   {
     platform: "droid",
-    path: "droid/settings.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "droid/settings.json"), "utf-8"),
     schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
+    event: "SessionStart",
     unit: "s",
   },
   {
     platform: "qoder",
-    path: "qoder/settings.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "qoder/settings.json"), "utf-8"),
     schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
+    event: "SessionStart",
     unit: "s",
   },
   {
     platform: "gemini",
-    path: "gemini/settings.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "gemini/settings.json"), "utf-8"),
     schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "BeforeAgent",
-    userPromptTimeoutField: "timeout",
+    event: "SessionStart",
     unit: "ms",
   },
   {
-    // Copilot is unique: SessionStart uses `timeout` (seconds), while
-    // userPromptSubmitted uses `timeoutSec`. Both still in seconds.
     platform: "copilot",
-    path: "copilot/hooks.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "copilot/hooks.json"), "utf-8"),
     schema: "flat",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "userPromptSubmitted",
-    userPromptTimeoutField: "timeoutSec",
+    event: "SessionStart",
     unit: "s",
   },
   {
-    // Cursor's beforeSubmitPrompt schema accepts only `{continue, user_message}`
-    // — it cannot inject context. The per-turn workflow-state hook is therefore
-    // not wired for Cursor; only sessionStart carries Trellis context.
     platform: "cursor",
-    path: "cursor/hooks.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "cursor/hooks.json"), "utf-8"),
     schema: "flat",
-    sessionStartEvent: "sessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: null,
-    userPromptTimeoutField: "timeout",
+    event: "sessionStart",
     unit: "s",
   },
   {
     platform: "codex",
-    path: "codex/hooks.json",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "codex/hooks.json"), "utf-8"),
     schema: "nested",
-    // Codex has no SessionStart hook — only UserPromptSubmit.
-    sessionStartEvent: null,
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
+    event: "SessionStart",
+    unit: "s",
+  },
+  {
+    platform: "trae",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "trae/hooks.json"), "utf-8"),
+    schema: "nested",
+    event: "SessionStart",
+    unit: "s",
+  },
+  {
+    platform: "zcode",
+    source: () => readFileSync(join(TEMPLATES_ROOT, "zcode/config.json"), "utf-8"),
+    schema: "zcode",
+    event: "SessionStart",
     unit: "s",
   },
   {
     platform: "antigravity",
-    path: "antigravity/hooks.json",
+    source: () => buildAntigravityHooksJson("python3"),
     schema: "named",
     namedHook: "trellis",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: null,
-    userPromptTimeoutField: "timeout",
+    event: "SessionStart",
     unit: "s",
   },
 ] as const;
 
-/**
- * Extract every leaf hook descriptor (with `timeout`/`timeoutSec`) under an
- * event entry. Handles both the "nested" schema (Claude-style:
- * `[{matcher, hooks: [...]}]`) and the "flat" schema (Cursor/Copilot-style:
- * `[{command, timeout}]`).
- */
 function extractHookEntries(
   events: unknown,
-  schema: "nested" | "flat" | "named",
+  schema: "nested" | "flat" | "named" | "zcode",
 ): Record<string, unknown>[] {
   if (!Array.isArray(events)) return [];
   const out: Record<string, unknown>[] = [];
   for (const entry of events) {
     if (!entry || typeof entry !== "object") continue;
-    if (schema === "nested") {
+    if (schema === "nested" || schema === "zcode") {
       const inner = (entry as { hooks?: unknown }).hooks;
       if (Array.isArray(inner)) {
         for (const hook of inner) {
@@ -165,49 +125,47 @@ function extractHookEntries(
   return out;
 }
 
-describe("hook-timeouts: default timeouts survive Windows Python cold start (issue #267)", () => {
+describe("hook-timeouts: SessionStart timeouts survive Windows Python cold start (issue #267)", () => {
   const MIN_SESSION_START_S = 30;
-  const MIN_USER_PROMPT_S = 15;
 
   for (const cfg of PLATFORM_HOOK_CONFIGS) {
     describe(cfg.platform, () => {
-      const raw = readFileSync(join(TEMPLATES_ROOT, cfg.path), "utf-8");
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      const hookContainer = (
-        cfg.schema === "named" ? parsed[cfg.namedHook] : parsed.hooks
-      ) as Record<string, unknown> | undefined;
-
-      if (cfg.sessionStartEvent !== null) {
-        it(`SessionStart timeout >= ${MIN_SESSION_START_S}${cfg.unit}`, () => {
-          const min =
-            cfg.unit === "ms"
-              ? MIN_SESSION_START_S * 1000
-              : MIN_SESSION_START_S;
-          const events = hookContainer?.[cfg.sessionStartEvent];
-          const hooks = extractHookEntries(events, cfg.schema);
-          expect(hooks.length).toBeGreaterThan(0);
-          for (const hook of hooks) {
-            const value = hook[cfg.sessionStartTimeoutField];
-            expect(typeof value).toBe("number");
-            expect(value as number).toBeGreaterThanOrEqual(min);
-          }
-        });
+      const parsed = JSON.parse(cfg.source()) as Record<string, unknown>;
+      let hookContainer: Record<string, unknown> | undefined;
+      if (cfg.schema === "named") {
+        hookContainer = parsed[cfg.namedHook] as Record<string, unknown> | undefined;
+      } else if (cfg.schema === "zcode") {
+        const hooksObj = parsed.hooks as { events?: Record<string, unknown> } | undefined;
+        hookContainer = hooksObj?.events;
+      } else {
+        hookContainer = parsed.hooks as Record<string, unknown> | undefined;
       }
 
-      if (cfg.userPromptEvent !== null) {
-        it(`${cfg.userPromptEvent} (inject-workflow-state) timeout >= ${MIN_USER_PROMPT_S}${cfg.unit}`, () => {
-          const min =
-            cfg.unit === "ms" ? MIN_USER_PROMPT_S * 1000 : MIN_USER_PROMPT_S;
-          const events = hookContainer?.[cfg.userPromptEvent];
-          const hooks = extractHookEntries(events, cfg.schema);
-          expect(hooks.length).toBeGreaterThan(0);
-          for (const hook of hooks) {
-            const value = hook[cfg.userPromptTimeoutField];
-            expect(typeof value).toBe("number");
-            expect(value as number).toBeGreaterThanOrEqual(min);
-          }
-        });
-      }
+      it(`SessionStart timeout >= ${MIN_SESSION_START_S}${cfg.unit}`, () => {
+        const min =
+          cfg.unit === "ms" ? MIN_SESSION_START_S * 1000 : MIN_SESSION_START_S;
+        const events = hookContainer?.[cfg.event];
+        const hooks = extractHookEntries(events, cfg.schema);
+        expect(hooks.length).toBeGreaterThan(0);
+        for (const hook of hooks) {
+          const value = hook.timeout;
+          expect(typeof value).toBe("number");
+          expect(value as number).toBeGreaterThanOrEqual(min);
+        }
+      });
+
+      it("does not wire removed per-turn or subagent hook events", () => {
+        for (const forbidden of [
+          "UserPromptSubmit",
+          "BeforeAgent",
+          "userPromptSubmitted",
+          "beforeSubmitPrompt",
+          "SubagentStart",
+          "PreToolUse",
+        ]) {
+          expect(hookContainer?.[forbidden]).toBeUndefined();
+        }
+      });
     });
   }
 });

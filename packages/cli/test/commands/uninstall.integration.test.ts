@@ -374,23 +374,25 @@ describe("uninstall() integration", () => {
     }
   });
 
-  it("#11 antigravity uninstall deletes pure Trellis .agent/hooks.json and cleans .agent/", async () => {
+  it("#11 antigravity uninstall deletes pure Trellis .agents/hooks.json and cleans .agents/", async () => {
     await init({ yes: true, antigravity: true, force: true });
-    expect(fs.existsSync(path.join(tmpDir, ".agent", "hooks.json"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".agents", "hooks.json"))).toBe(true);
     expect(
-      fs.existsSync(path.join(tmpDir, ".agent", "hooks", "session-start.py")),
+      fs.existsSync(
+        path.join(tmpDir, ".agents", "hooks", "trellis", "session-start.py"),
+      ),
     ).toBe(true);
 
     await uninstall({ yes: true });
 
     expect(fs.existsSync(path.join(tmpDir, ".trellis"))).toBe(false);
-    expect(fs.existsSync(path.join(tmpDir, ".agent"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, ".agents"))).toBe(false);
   });
 
   it("#12 antigravity uninstall strips only trellis hook and preserves user named hook", async () => {
     await init({ yes: true, antigravity: true, force: true });
 
-    const hooksPath = path.join(tmpDir, ".agent", "hooks.json");
+    const hooksPath = path.join(tmpDir, ".agents", "hooks.json");
     const parsed = JSON.parse(fs.readFileSync(hooksPath, "utf-8")) as Record<
       string,
       unknown
@@ -409,7 +411,9 @@ describe("uninstall() integration", () => {
 
     expect(fs.existsSync(path.join(tmpDir, ".trellis"))).toBe(false);
     expect(
-      fs.existsSync(path.join(tmpDir, ".agent", "hooks", "session-start.py")),
+      fs.existsSync(
+        path.join(tmpDir, ".agents", "hooks", "trellis", "session-start.py"),
+      ),
     ).toBe(false);
     expect(fs.existsSync(hooksPath)).toBe(true);
     expect(JSON.parse(fs.readFileSync(hooksPath, "utf-8"))).toEqual({

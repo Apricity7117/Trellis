@@ -1,41 +1,37 @@
 import { describe, expect, it } from "vitest";
+import { getDshGuide } from "../../src/templates/dsh/index.js";
 import { collectDshTemplates } from "../../src/configurators/dsh.js";
 import { collectPiTemplates } from "../../src/configurators/pi.js";
 
+describe("dsh getDshGuide", () => {
+  it("documents lightweight skills and remember skill location", () => {
+    const guide = getDshGuide();
+    expect(guide.length).toBeGreaterThan(0);
+    expect(guide).toContain("trellis-plan");
+    expect(guide).toContain("trellis-task");
+    expect(guide).toContain("trellis-update-spec");
+    expect(guide).toContain("trellis-session-insight");
+    expect(guide).toContain(".dsh/skills/trellis-remember/SKILL.md");
+  });
+});
+
 describe("dsh collectDshTemplates", () => {
-  it("writes entry skills under .dsh/skills/ (dsh-native project root)", () => {
+  it("writes trellis-remember under .dsh/skills/ and shared skills under .agents/skills/", () => {
     const files = collectDshTemplates();
 
-    // User-invocable entry points (no slash palette → delivered as skills)
-    expect(files.has(".dsh/skills/trellis-start/SKILL.md")).toBe(true);
-    expect(files.has(".dsh/skills/trellis-continue/SKILL.md")).toBe(true);
-    expect(files.has(".dsh/skills/trellis-finish-work/SKILL.md")).toBe(true);
+    const remember = files.get(".dsh/skills/trellis-remember/SKILL.md");
+    expect(remember).toBeDefined();
+    expect(remember).toContain("name: trellis-remember");
+    expect(files.has(".agents/skills/trellis-remember/SKILL.md")).toBe(false);
 
-    // Platform-resolved placeholders: get_context.py calls carry --platform dsh
-    const start = files.get(".dsh/skills/trellis-start/SKILL.md");
-    expect(start).toContain("--platform dsh");
-    expect(start).toContain("name: trellis-start");
-  });
-
-  it("renders CMD_REF as bare trellis-<name> skill references in entry skills", () => {
-    const files = collectDshTemplates();
-    const finish = files.get(".dsh/skills/trellis-finish-work/SKILL.md");
-    // `{{CMD_REF:finish-work}}` → `` `trellis-finish-work` `` (dsh loads
-    // skills by name through its skill-loader tool)
-    expect(finish).toContain("`trellis-finish-work`");
-  });
-
-  it("writes workflow + bundled skills to the shared .agents/skills/ root only", () => {
-    const files = collectDshTemplates();
-    expect(files.has(".agents/skills/trellis-check/SKILL.md")).toBe(true);
-    expect(files.has(".agents/skills/trellis-before-dev/SKILL.md")).toBe(true);
-    expect(files.has(".agents/skills/trellis-meta/SKILL.md")).toBe(true);
-    // Command-as-skill files stay dsh-private (Codex owns the shared
-    // trellis-start/continue/finish-work fallback copies).
-    expect(files.has(".agents/skills/trellis-start/SKILL.md")).toBe(false);
-    expect(files.has(".agents/skills/trellis-finish-work/SKILL.md")).toBe(
-      false,
-    );
+    for (const skill of [
+      "trellis-plan",
+      "trellis-task",
+      "trellis-update-spec",
+      "trellis-session-insight",
+    ]) {
+      expect(files.has(`.agents/skills/${skill}/SKILL.md`)).toBe(true);
+    }
   });
 
   it("renders .agents/skills/ files byte-identically to Pi's shared writes", () => {
@@ -50,10 +46,11 @@ describe("dsh collectDshTemplates", () => {
     }
   });
 
-  it("ships an operator guide and no hooks/settings files", () => {
+  it("ships DSH.md guide and emits no agents, hooks, or settings files", () => {
     const files = collectDshTemplates();
-    expect(files.get(".dsh/DSH.md")).toBeDefined();
+    expect(files.get(".dsh/DSH.md")).toBe(getDshGuide());
     for (const key of files.keys()) {
+      expect(key.startsWith(".dsh/agents")).toBe(false);
       expect(key.startsWith(".dsh/hooks")).toBe(false);
       expect(key).not.toBe(".dsh/settings.json");
       expect(key).not.toBe(".dsh/config.toml");

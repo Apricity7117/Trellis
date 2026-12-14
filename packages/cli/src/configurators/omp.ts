@@ -7,18 +7,15 @@ import {
   resolveSkills,
   wrapWithOmpFrontmatter,
 } from "./shared.js";
-import { getAllAgents, getExtensionTemplate } from "../templates/omp/index.js";
+import { getExtensionTemplate } from "../templates/pi/index.js";
 
 /**
- * The OMP file set — written at init and diffed by `trellis update`.
- * OMP has no settings.json — the native provider auto-discovers all capabilities.
+ * 收集 Oh My Pi 受管文件集合（复用瘦身扩展 + 轻量命令与技能，不再下发子代理）。
  */
 export function collectOmpTemplates(): Map<string, string> {
-  const config = AI_TOOLS.omp;
-  const ctx = config.templateContext;
+  const ctx = AI_TOOLS.omp.templateContext;
   const files = new Map<string, string>();
 
-  // Commands → .omp/commands/
   for (const command of resolveCommands(ctx)) {
     files.set(
       `.omp/commands/trellis-${command.name}.md`,
@@ -26,7 +23,6 @@ export function collectOmpTemplates(): Map<string, string> {
     );
   }
 
-  // Skills → .omp/skills/
   for (const [filePath, content] of collectSkillTemplates(
     ".omp/skills",
     resolveSkills(ctx),
@@ -35,12 +31,6 @@ export function collectOmpTemplates(): Map<string, string> {
     files.set(filePath, content);
   }
 
-  // Agents (class-1: no pull-based prelude)
-  for (const agent of getAllAgents()) {
-    files.set(`.omp/agents/${agent.name}.md`, agent.content);
-  }
-
-  // Extension
   files.set(
     ".omp/extensions/trellis/index.ts",
     replacePythonCommandLiterals(getExtensionTemplate()),

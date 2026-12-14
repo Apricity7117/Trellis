@@ -74,6 +74,10 @@ program
   .option("--cursor", "Include Cursor commands")
   .option("--claude", "Include Claude Code commands")
   .option("--opencode", "Include OpenCode commands")
+  .option(
+    "--opencode-version <1|2>",
+    "Choose OpenCode plugin protocol (default: 2; preserves existing project assets)",
+  )
   .option("--codex", "Include Codex skills")
   .option("--kilo", "Include Kilo CLI commands")
   .option("--kiro", "Include Kiro Code skills")
@@ -94,10 +98,6 @@ program
   .option("--grok", "Include Grok Build skills and agents")
   .option("--kimi", "Include Kimi Code skills")
   .option("--snow", "Include Snow CLI skills and commands")
-  .option(
-    "--with-statusline",
-    "Install the Trellis statusLine for Claude Code (off by default)",
-  )
   .option("-y, --yes", "Skip prompts and use defaults")
   .option(
     "-u, --user <name>",
@@ -163,6 +163,10 @@ program
   .option("-n, --create-new", "Create .new copies for all changed files")
   .option("--allow-downgrade", "Allow downgrading to an older version")
   .option("--migrate", "Apply pending file migrations (renames/deletions)")
+  .option(
+    "--opencode-version <1|2>",
+    "Explicitly switch OpenCode plugin protocol (1 or 2)",
+  )
   .action(async (options: Record<string, unknown>) => {
     try {
       await update({
@@ -173,6 +177,7 @@ program
         createNew: options.createNew as boolean,
         allowDowngrade: options.allowDowngrade as boolean,
         migrate: options.migrate as boolean,
+        opencodeVersion: options.opencodeVersion as string | undefined,
       });
     } catch (error) {
       console.error(

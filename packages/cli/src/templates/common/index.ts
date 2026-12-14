@@ -1,14 +1,13 @@
 /**
  * Common templates — single source of truth for all platforms.
  *
- * These templates contain {{placeholders}} that are resolved per-platform
- * by resolvePlaceholders() in configurators/shared.ts.
- *
- * Directory structure:
+ * 目录结构：
  *   common/
- *   ├── commands/        # Templates that stay as slash commands
- *   ├── skills/          # Single-file templates that become auto-triggered skills
- *   └── bundled-skills/  # Multi-file built-in skills with references/assets
+ *   ├── write-topic.md     # 共享片段：原位更新归属文档与 .trellis/index.md
+ *   ├── find-plans.md      # 共享片段：分页只读发现 .trellis/tasks/ 活跃计划
+ *   ├── commands/          # 斜杠命令模板（remember）
+ *   ├── skills/            # 单文件技能模板（update-spec）
+ *   └── bundled-skills/    # 多文件内置技能（trellis-plan / trellis-task / trellis-session-insight）
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -18,8 +17,35 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+let cachedWriteTopic: string | undefined;
+let cachedFindPlans: string | undefined;
+
+function getWriteTopicSnippet(): string {
+  cachedWriteTopic ??= readFileSync(
+    join(__dirname, "write-topic.md"),
+    "utf-8",
+  ).trim();
+  return cachedWriteTopic;
+}
+
+function getFindPlansSnippet(): string {
+  cachedFindPlans ??= readFileSync(
+    join(__dirname, "find-plans.md"),
+    "utf-8",
+  ).trim();
+  return cachedFindPlans;
+}
+
+function expandSharedSnippets(raw: string): string {
+  return raw
+    .replaceAll("{{WRITE_TOPIC}}", getWriteTopicSnippet())
+    .replaceAll("{{FIND_PLANS}}", getFindPlansSnippet());
+}
+
 function readTemplate(relativePath: string): string {
-  return readFileSync(join(__dirname, relativePath), "utf-8");
+  return expandSharedSnippets(
+    readFileSync(join(__dirname, relativePath), "utf-8"),
+  );
 }
 
 function listMarkdownFiles(dir: string): string[] {
@@ -33,34 +59,32 @@ function listMarkdownFiles(dir: string): string[] {
 }
 
 export interface CommonTemplate {
-  /** Template name without extension (e.g., "start", "before-dev") */
+  /** 模板名称（不含扩展名，如 "remember"、"update-spec"） */
   name: string;
-  /** Raw content with {{placeholders}} — must be resolved before writing */
+  /** 已展开共享片段、保留平台占位符的内容 */
   content: string;
 }
 
 export interface CommonBundledSkillFile {
-  /** POSIX path relative to the skill directory, e.g. "references/core.md" */
+  /** 相对技能根目录的 POSIX 路径，如 "references/grilling.md" */
   relativePath: string;
-  /** Raw content with {{placeholders}} — must be resolved before writing */
+  /** 已展开共享片段、保留平台占位符的内容 */
   content: string;
 }
 
 export interface CommonBundledSkill {
-  /** Skill directory name, e.g. "trellis-meta" */
+  /** 技能目录名，如 "trellis-plan" */
   name: string;
-  /** Files that must be written under the skill directory */
+  /** 技能目录下全部文件 */
   files: CommonBundledSkillFile[];
 }
 
-// Cached results — files don't change during a CLI run
 let cachedCommands: CommonTemplate[] | undefined;
 let cachedSkills: CommonTemplate[] | undefined;
 let cachedBundledSkills: CommonBundledSkill[] | undefined;
 
 /**
- * Get all command templates (stay as slash commands on all platforms).
- * Results are cached after first call.
+ * 获取全部公共命令模板（缓存结果）。
  */
 export function getCommandTemplates(): CommonTemplate[] {
   cachedCommands ??= listMarkdownFiles("commands").map((file) => ({
@@ -71,8 +95,7 @@ export function getCommandTemplates(): CommonTemplate[] {
 }
 
 /**
- * Get all skill templates (become auto-triggered skills on supporting platforms).
- * Results are cached after first call.
+ * 获取全部公共单文件技能模板（缓存结果）。
  */
 export function getSkillTemplates(): CommonTemplate[] {
   cachedSkills ??= listMarkdownFiles("skills").map((file) => ({
@@ -109,7 +132,7 @@ function listBundledSkillFiles(skillDir: string): CommonBundledSkillFile[] {
       } else {
         files.push({
           relativePath: toPosixRelativePath(root, fullPath),
-          content: readFileSync(fullPath, "utf-8"),
+          content: expandSharedSnippets(readFileSync(fullPath, "utf-8")),
         });
       }
     }
@@ -120,10 +143,7 @@ function listBundledSkillFiles(skillDir: string): CommonBundledSkillFile[] {
 }
 
 /**
- * Get all multi-file built-in skills.
- *
- * These are copied as complete skill directories so references and assets stay
- * lazy-loadable instead of being flattened into one oversized SKILL.md.
+ * 获取全部多文件内置技能模板（缓存结果）。
  */
 export function getBundledSkillTemplates(): CommonBundledSkill[] {
   cachedBundledSkills ??= listDirectories("bundled-skills").map((name) => ({

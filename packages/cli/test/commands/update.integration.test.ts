@@ -263,38 +263,30 @@ describe("update() integration", () => {
   });
 
   it("#1b current OpenCode templates are not classified as deprecated", async () => {
-    const startPath = ".opencode/commands/trellis/start.md";
+    const rememberPath = ".opencode/commands/trellis/remember.md";
+    const pluginPath = ".opencode/plugins/trellis/index.js";
     await init({ yes: true, force: true, opencode: true });
-    expect(fs.existsSync(projectFile(startPath))).toBe(true);
+    expect(fs.existsSync(projectFile(rememberPath))).toBe(true);
+    expect(fs.existsSync(projectFile(pluginPath))).toBe(true);
 
     await update({ dryRun: true });
 
     const output = vi.mocked(console.log).mock.calls.flat().join("\n");
-    expect(output).not.toContain(`${startPath} (modified, skipped)`);
+    expect(output).not.toContain(`${rememberPath} (modified, skipped)`);
+    expect(output).not.toContain(`${pluginPath} (modified, skipped)`);
   });
 
   it("[issue-zcode-codex-upgrade] zcode private skills do not trigger legacy Codex backfill", async () => {
     await init({ yes: true, force: true, zcode: true });
 
-    expect(fs.existsSync(projectFile(".zcode/commands/trellis/start.md"))).toBe(
-      false,
-    );
     expect(
-      fs.existsSync(projectFile(".zcode/skills/trellis-start/SKILL.md")),
-    ).toBe(false);
-    expect(
-      fs.existsSync(projectFile(".zcode/skills/trellis-check/SKILL.md")),
+      fs.existsSync(projectFile(".zcode/commands/trellis/remember.md")),
     ).toBe(true);
     expect(
-      fs.existsSync(projectFile(".zcode/agents/trellis-research.md")),
+      fs.existsSync(projectFile(".zcode/skills/trellis-plan/SKILL.md")),
     ).toBe(true);
-    expect(
-      fs.existsSync(projectFile(".agents/skills/trellis-start/SKILL.md")),
-    ).toBe(false);
+    expect(fs.existsSync(projectFile(".zcode/agents"))).toBe(false);
     expect(fs.existsSync(projectFile(".agents/skills"))).toBe(false);
-    expect(
-      fs.existsSync(projectFile(".agents/skills/trellis-continue/SKILL.md")),
-    ).toBe(false);
 
     await update({});
 
@@ -302,13 +294,7 @@ describe("update() integration", () => {
     expect(logOutput).not.toContain("Legacy Codex detected");
     expect(fs.existsSync(projectFile(".codex"))).toBe(false);
     expect(
-      fs.existsSync(projectFile(".zcode/skills/trellis-start/SKILL.md")),
-    ).toBe(false);
-    expect(
-      fs.existsSync(projectFile(".zcode/skills/trellis-check/SKILL.md")),
-    ).toBe(true);
-    expect(
-      fs.existsSync(projectFile(".zcode/agents/trellis-research.md")),
+      fs.existsSync(projectFile(".zcode/skills/trellis-plan/SKILL.md")),
     ).toBe(true);
     expect(fs.existsSync(projectFile(".agents/skills"))).toBe(false);
   });
@@ -404,14 +390,12 @@ describe("update() integration", () => {
       resolveSkills(piCtx),
       resolveBundledSkills(piCtx),
     );
-
-    const legacyContent = legacyPiSkillFiles.get(
+    // Simulate legacy Pi-flavored bytes differing from the shared neutral bytes
+    const legacyContent = `${neutralContent}\n<!-- legacy-pi-flavor -->\n`;
+    legacyPiSkillFiles.set(
       ".pi/skills/trellis-update-spec/SKILL.md",
+      legacyContent,
     );
-    expect(legacyContent).toBeDefined();
-    // Sanity: the Pi-flavored bytes actually differ from the shared neutral
-    // bytes already on disk (otherwise this test wouldn't be exercising the
-    // reported bug at all).
     expect(legacyContent).not.toBe(neutralContent);
 
     const hashes = readHashesV2(hashFilePath());
@@ -895,7 +879,7 @@ describe("update() integration", () => {
       "Local 0.5.10 config customization that must survive update.",
     );
     expect(updatedConfig).toContain("Session Auto-Commit");
-    expect(updatedConfig).toContain("session_auto_commit: true");
+    expect(updatedConfig).toContain("session_auto_commit: false");
 
     // User-modified template files are skipped under skipAll and their hashes
     // are not rewritten to bless the local modification as a template.
@@ -1271,7 +1255,7 @@ describe("update() integration", () => {
     expect(fs.existsSync(deprecatedFile)).toBe(false);
   });
 
-  it("#22 preserves existing Claude statusLine config and hook file on update", async () => {
+  it("#22 update overwrites Claude settings with clean SessionStart-only template (no statusLine)", async () => {
     await init({ yes: true, force: true, claude: true });
 
     const settingsPath = path.join(tmpDir, ".claude", "settings.json");
@@ -1281,27 +1265,15 @@ describe("update() integration", () => {
       "hooks",
       "statusline.py",
     );
-    const expectedPythonCmd =
-      process.platform === "win32" ? "python" : "python3";
-    const statusLineConfig = {
-      type: "command",
-      command: `${expectedPythonCmd} .claude/hooks/statusline.py`,
-    };
-
-    const settings = JSON.parse(
-      fs.readFileSync(settingsPath, "utf-8"),
-    ) as Record<string, unknown>;
-    settings.statusLine = statusLineConfig;
-    fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
-    fs.writeFileSync(statusLinePath, "# existing local statusline\n");
+    expect(fs.existsSync(statusLinePath)).toBe(false);
 
     await update({ force: true });
 
-    expect(fs.existsSync(statusLinePath)).toBe(true);
+    expect(fs.existsSync(statusLinePath)).toBe(false);
     const updatedSettings = JSON.parse(
       fs.readFileSync(settingsPath, "utf-8"),
     ) as Record<string, unknown>;
-    expect(updatedSettings.statusLine).toEqual(statusLineConfig);
+    expect(updatedSettings).not.toHaveProperty("statusLine");
     expect(updatedSettings.hooks).toBeDefined();
   });
 
@@ -1318,41 +1290,11 @@ describe("update() integration", () => {
 
     await update({ force: true });
 
-    // statusline.py must NOT enter the template walk as a `newFiles` install
     expect(fs.existsSync(statusLinePath)).toBe(false);
     const settings = JSON.parse(
       fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
     ) as Record<string, unknown>;
     expect(settings).not.toHaveProperty("statusLine");
-  });
-
-  it("#22b preserves a --with-statusline install across update", async () => {
-    await init({ yes: true, force: true, claude: true, withStatusline: true });
-
-    const settingsPath = path.join(tmpDir, ".claude", "settings.json");
-    const statusLinePath = path.join(
-      tmpDir,
-      ".claude",
-      "hooks",
-      "statusline.py",
-    );
-
-    expect(fs.existsSync(statusLinePath)).toBe(true);
-    const hookContentBefore = fs.readFileSync(statusLinePath, "utf-8");
-    const settingsBefore = fs.readFileSync(settingsPath, "utf-8");
-    expect(
-      (JSON.parse(settingsBefore) as Record<string, unknown>).statusLine,
-    ).toBeDefined();
-
-    await update({ force: true });
-
-    expect(fs.existsSync(statusLinePath)).toBe(true);
-    expect(fs.readFileSync(statusLinePath, "utf-8")).toBe(hookContentBefore);
-    // Byte-identical, not just deep-equal: init's injectStatusLine must
-    // produce exactly what preserveExistingClaudeStatusLine re-derives
-    // (statusLine appended last). Any drift — even key order — makes update
-    // flag a phantom settings.json change on every fresh opted-in project.
-    expect(fs.readFileSync(settingsPath, "utf-8")).toBe(settingsBefore);
   });
 
   // --- Breaking-change migration gate (v0.5.0-beta.0+) ---
@@ -1711,61 +1653,52 @@ describe("update() integration", () => {
     });
   });
 
-  describe("legacy Antigravity upgrade (v0.6.17 workflows → v0.6.18 hooks + pure skills)", () => {
-    it("detects legacy .agent/workflows + .agent/skills install, adds hooks & command skills, and migrates old workflows via 0.6.18 manifest", async () => {
-      // Bootstrap a minimal Antigravity project, then reshape it to match a v0.6.17 install.
+  describe("legacy Antigravity upgrade (.agent/ → official .agents/)", () => {
+    it("detects legacy .agent/ install, writes official .agents/ hooks & skills, and migrates old workflows via 0.6.18 manifest", async () => {
       await init({ yes: true, antigravity: true });
 
-      // Remove new-style files introduced in 0.6.18
-      fs.rmSync(projectFile(".agent/hooks.json"), { force: true });
-      fs.rmSync(projectFile(".agent/hooks"), { recursive: true, force: true });
-      fs.rmSync(projectFile(".agent/skills/trellis-continue"), {
-        recursive: true,
-        force: true,
-      });
-      fs.rmSync(projectFile(".agent/skills/trellis-finish-work"), {
-        recursive: true,
-        force: true,
-      });
+      // Remove new-style .agents/ files to simulate a legacy .agent/ install
+      fs.rmSync(projectFile(".agents"), { recursive: true, force: true });
 
-      // Stage legacy v0.6.17 .agent/workflows/*.md files and hashes
       const legacyStart = "# Legacy Antigravity start\n";
       const legacyContinue = "# Legacy Antigravity continue\n";
       const legacyFinish = "# Legacy Antigravity finish-work\n";
+      const legacySkill = "# Legacy Antigravity update-spec\n";
       writeProjectFile(".agent/workflows/start.md", legacyStart);
       writeProjectFile(".agent/workflows/continue.md", legacyContinue);
       writeProjectFile(".agent/workflows/finish-work.md", legacyFinish);
+      writeProjectFile(".agent/skills/trellis-update-spec/SKILL.md", legacySkill);
 
       const hashes = readHashesV2(hashFilePath());
-      delete hashes[".agent/hooks.json"];
-      delete hashes[".agent/hooks/session-start.py"];
-      delete hashes[".agent/skills/trellis-continue/SKILL.md"];
-      delete hashes[".agent/skills/trellis-finish-work/SKILL.md"];
+      for (const key of Object.keys(hashes)) {
+        if (key.startsWith(".agents/")) {
+          Reflect.deleteProperty(hashes, key);
+        }
+      }
       hashes[".agent/workflows/start.md"] = computeHash(legacyStart);
       hashes[".agent/workflows/continue.md"] = computeHash(legacyContinue);
       hashes[".agent/workflows/finish-work.md"] = computeHash(legacyFinish);
+      hashes[".agent/skills/trellis-update-spec/SKILL.md"] =
+        computeHash(legacySkill);
       writeHashesV2(hashFilePath(), hashes);
       writeProjectFile(`${DIR_NAMES.WORKFLOW}/.version`, "0.6.17");
 
-      // Legacy install must still be detected as Antigravity under configDir=".agent"
+      // Legacy .agent/ install must be detected as Antigravity
       expect(getConfiguredPlatforms(tmpDir).has("antigravity")).toBe(true);
 
-      // Regular update adds new hooks and command skills while preserving migration hashes
       await update({ force: true });
-      expect(fs.existsSync(projectFile(".agent/hooks.json"))).toBe(true);
-      expect(fs.existsSync(projectFile(".agent/hooks/session-start.py"))).toBe(
-        true,
-      );
+      expect(fs.existsSync(projectFile(".agents/hooks.json"))).toBe(true);
       expect(
-        fs.existsSync(projectFile(".agent/skills/trellis-continue/SKILL.md")),
+        fs.existsSync(projectFile(".agents/hooks/trellis/session-start.py")),
       ).toBe(true);
       expect(
-        fs.existsSync(
-          projectFile(".agent/skills/trellis-finish-work/SKILL.md"),
-        ),
+        fs.existsSync(projectFile(".agents/skills/trellis-remember/SKILL.md")),
       ).toBe(true);
       expect(
-        fs.existsSync(projectFile(".agent/skills/trellis-start/SKILL.md")),
+        fs.existsSync(projectFile(".agents/skills/trellis-plan/SKILL.md")),
+      ).toBe(true);
+      expect(
+        fs.existsSync(projectFile(".agents/skills/trellis-start/SKILL.md")),
       ).toBe(false);
 
       // Legacy workflow hashes survived pruneOrphanManifestKeys because 0.6.18.json references them

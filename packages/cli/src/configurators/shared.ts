@@ -6,19 +6,14 @@
  */
 
 import type { TemplateContext } from "../types/ai-tools.js";
+import type { OpenCodeVersion } from "../utils/opencode-version.js";
 
 /**
- * Per-platform configure options threaded from `trellis init` flags.
- * Defined here (not in index.ts) so configurators can reference it without
- * a circular import.
+ * Per-platform configure options threaded from `trellis init` / `trellis update`.
  */
 export interface PlatformConfigureOptions {
-  /**
-   * Claude Code only: install the opt-in Trellis statusLine
-   * (`trellis init --with-statusline`). Off by default — see
-   * `configureClaude` in `claude.ts`.
-   */
-  withStatusline?: boolean;
+  /** 显式指定的 OpenCode 插件协议版本（"1" 或 "2"） */
+  opencodeVersion?: OpenCodeVersion;
 }
 
 /**
@@ -235,24 +230,12 @@ export function resolvePlaceholdersNeutral(
 // Template wrapping utilities
 // ---------------------------------------------------------------------------
 
-/** Skill description registry — maps template name to auto-trigger description. */
+/** 技能自动触发描述映射表（按不含 trellis- 前缀的基础名索引） */
 const SKILL_DESCRIPTIONS: Record<string, string> = {
-  start:
-    "Initializes an AI development session by reading workflow guides, developer identity, git status, active tasks, and project guidelines from .trellis/. Classifies incoming tasks and routes to brainstorm, direct edit, or task workflow. Use when beginning a new coding session, resuming work, starting a new task, or re-establishing project context.",
-  continue:
-    "Resume work on the current task. Loads the workflow Phase Index, figures out which phase/step to pick up at, then pulls the step-level detail via get_context.py --mode phase. Use when coming back to an in-progress task and you need to know what to do next.",
-  "finish-work":
-    "Wrap up the current session: verify quality gate passed, remind user to commit, archive completed tasks, and record session progress to the developer journal. Use when done coding and ready to end the session.",
-  "before-dev":
-    "Discovers and injects project-specific coding guidelines from .trellis/spec/ before implementation begins. Reads spec indexes, pre-development checklists, and shared thinking guides for the target package. Use when starting a new coding task, before writing any code, switching to a different package, or needing to refresh project conventions and standards.",
-  brainstorm:
-    "Guides collaborative requirements discovery before implementation. Creates task directory, seeds PRD, asks high-value questions one at a time, researches technical choices, and converges on MVP scope. Use when requirements are unclear, there are multiple valid approaches, or the user describes a new feature or complex task.",
-  check:
-    "Comprehensive quality verification: spec compliance, lint, type-check, tests, cross-layer data flow, code reuse, and consistency checks. Use when code is written and needs quality verification, before committing changes, or to catch context drift during long sessions.",
-  "break-loop":
-    "Deep bug analysis to break the fix-forget-repeat cycle. Analyzes root cause category, why fixes failed, prevention mechanisms, and captures knowledge into specs. Use after fixing a bug to prevent the same class of bugs.",
+  remember:
+    "Save confirmed project decisions, findings, or project descriptions into the owning document and update .trellis/index.md. Optionally record a dated journal entry when requested or for an important milestone/handoff.",
   "update-spec":
-    "Captures executable contracts and coding conventions into .trellis/spec/ documents. Use when learning something valuable from debugging, implementing, or discussion that should be preserved for future sessions.",
+    "Maintain durable project contracts and coding conventions in place (README, docs, or .trellis/spec/) and keep indexes up to date.",
 };
 
 /**
@@ -274,15 +257,10 @@ export function wrapWithSkillFrontmatter(
   return `---\nname: ${name}\ndescription: "${description}"\n---\n\n${content}`;
 }
 
-/**
- * One-line blurbs shown in a `/` command palette — kept separate from
- * SKILL_DESCRIPTIONS, which is long prose aimed at the skill matcher.
- */
+/** 斜杠命令列表短描述 */
 const COMMAND_DESCRIPTIONS: Record<string, string> = {
-  start: "Initialize a Trellis development session.",
-  continue: "Resume work on the current task at the correct phase.",
-  "finish-work":
-    "Wrap up the current session: quality gate, commit reminder, archive, journal.",
+  remember:
+    "Save a confirmed project decision, finding, or description into its owning document.",
 };
 
 /** Wrap resolved command content with YAML frontmatter (name + description). */
@@ -310,9 +288,7 @@ export function wrapWithCommandFrontmatter(
  * Argument-hint values for commands that accept positional args.
  * Used by OMP platform's YAML frontmatter.
  */
-const COMMAND_ARGUMENT_HINTS: Record<string, string> = {
-  "finish-work": "[task-name]",
-};
+const COMMAND_ARGUMENT_HINTS: Record<string, string> = {};
 
 /**
  * Wrap resolved command content with OMP-style YAML frontmatter.
@@ -498,6 +474,20 @@ export function resolveBundledSkills(
     skill.files.map((file) => ({
       relativePath: `${skill.name}/${file.relativePath}`,
       content: resolvePlaceholders(file.content, ctx),
+    })),
+  );
+}
+
+/**
+ * 面向共享 `.agents/skills/` 目录的中性解析版本，确保多平台写入完全字节一致。
+ */
+export function resolveBundledSkillsNeutral(
+  ctx: TemplateContext,
+): ResolvedSkillFile[] {
+  return getBundledSkillTemplates().flatMap((skill) =>
+    skill.files.map((file) => ({
+      relativePath: `${skill.name}/${file.relativePath}`,
+      content: resolvePlaceholdersNeutral(file.content, ctx),
     })),
   );
 }

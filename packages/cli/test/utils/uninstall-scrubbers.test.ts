@@ -15,6 +15,7 @@ import {
   scrubPiSettings,
   scrubCodexConfigToml,
   scrubManagedMarkdownBlock,
+  scrubZCodeConfig,
 } from "../../src/utils/uninstall-scrubbers.js";
 import { getConfigTemplate as getCodexConfigTemplate } from "../../src/templates/codex/index.js";
 
@@ -543,7 +544,7 @@ project_doc_fallback_filenames = ["AGENTS.md"]
   });
 
   it("preserves user-owned keys in the agents table while removing Trellis max_depth", () => {
-    const mixed = `${getCodexConfigTemplate().content}user_key = "keep"\n`;
+    const mixed = `${getCodexConfigTemplate().content}\n[agents]\nmax_depth = 1\nuser_key = "keep"\n`;
     const { content, fullyEmpty } = scrubCodexConfigToml(mixed);
     expect(fullyEmpty).toBe(false);
     expect(content).toContain("[agents]");
@@ -812,5 +813,46 @@ describe("scrubAntigravityHooksJson", () => {
       ANTIGRAVITY_DELETE_PATHS,
     );
     expect(twice).toEqual(once);
+  });
+
+  it("scrubs OpenCode V2 minimal type=module package.json as fullyEmpty", () => {
+    const { fullyEmpty } = scrubOpencodePackageJson(
+      JSON.stringify({ type: "module" }, null, 2),
+    );
+    expect(fullyEmpty).toBe(true);
+  });
+
+  it("scrubs ZCode hooks while preserving user hooks and unrelated keys", () => {
+    const input = JSON.stringify(
+      {
+        theme: "dark",
+        hooks: {
+          enabled: true,
+          events: {
+            SessionStart: [
+              {
+                matcher: "startup|clear|compact",
+                hooks: [
+                  {
+                    type: "command",
+                    command:
+                      'python3 "${ZCODE_PROJECT_DIR}/.zcode/hooks/session-start.py"',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      null,
+      2,
+    );
+    const { content, fullyEmpty } = scrubZCodeConfig(input, [
+      ".zcode/hooks/session-start.py",
+    ]);
+    expect(fullyEmpty).toBe(false);
+    const parsed = JSON.parse(content) as Record<string, unknown>;
+    expect(parsed.theme).toBe("dark");
+    expect(parsed.hooks).toBeUndefined();
   });
 });

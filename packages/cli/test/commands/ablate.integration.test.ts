@@ -348,7 +348,7 @@ describe("ablate()/restore() integration", () => {
   it("#15 antigravity ablate strips trellis hook, preserves user named hook, and restores byte-identically", async () => {
     await init({ yes: true, antigravity: true, force: true });
 
-    const hooksPath = path.join(projectDir, ".agent", "hooks.json");
+    const hooksPath = path.join(projectDir, ".agents", "hooks.json");
     const hooksObj = JSON.parse(fs.readFileSync(hooksPath, "utf-8")) as Record<
       string,
       unknown
@@ -364,7 +364,13 @@ describe("ablate()/restore() integration", () => {
     expect(fs.existsSync(path.join(projectDir, ".trellis"))).toBe(false);
     expect(
       fs.existsSync(
-        path.join(projectDir, ".agent", "hooks", "session-start.py"),
+        path.join(
+          projectDir,
+          ".agents",
+          "hooks",
+          "trellis",
+          "session-start.py",
+        ),
       ),
     ).toBe(false);
     expect(JSON.parse(fs.readFileSync(hooksPath, "utf-8"))).toEqual({

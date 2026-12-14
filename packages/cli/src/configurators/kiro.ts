@@ -1,43 +1,44 @@
 import { AI_TOOLS } from "../types/ai-tools.js";
 import {
-  resolvePlaceholders,
   resolveAllAsSkills,
   resolveBundledSkills,
   collectSkillTemplates,
   collectSharedHooks,
+  getPythonCommandForPlatform,
 } from "./shared.js";
-import { getAllAgents, getIdeHooks } from "../templates/kiro/index.js";
 
 /**
- * The Kiro Code file set — written at init and diffed by `trellis update`.
- * Kiro's configDir is ".kiro/skills"; agents and hooks go under ".kiro/".
- * - skills/trellis-{name}/SKILL.md — all templates as auto-triggered skills
- * - agents/{name}.json — main `trellis` agent (per-turn workflow-state +
- *   session-start hooks) plus 3 sub-agents (agentSpawn → inject-subagent-context)
- * - hooks/*.py — shared hook scripts (referenced by agent JSON / .kiro.hook)
- * - hooks/*.kiro.hook — IDE hook definitions (promptSubmit → inject-workflow-state)
+ * 收集 Kiro 受管文件集合（独立 SessionStart 钩子 + 纯轻量技能，不再下发自定义子代理 JSON）。
  */
 export function collectKiroTemplates(): Map<string, string> {
-  const files = new Map<string, string>();
   const ctx = AI_TOOLS.kiro.templateContext;
-  for (const [filePath, content] of collectSkillTemplates(
+  const files = collectSkillTemplates(
     ".kiro/skills",
     resolveAllAsSkills(ctx),
     resolveBundledSkills(ctx),
-  )) {
-    files.set(filePath, content);
-  }
-  for (const agent of getAllAgents()) {
-    files.set(
-      `.kiro/agents/${agent.name}.json`,
-      resolvePlaceholders(agent.content),
-    );
-  }
+  );
   for (const [k, v] of collectSharedHooks(".kiro/hooks", "kiro")) {
     files.set(k, v);
   }
-  for (const hook of getIdeHooks()) {
-    files.set(`.kiro/hooks/${hook.name}`, resolvePlaceholders(hook.content));
-  }
+  files.set(
+    ".kiro/hooks/trellis.json",
+    JSON.stringify(
+      {
+        version: "v1",
+        hooks: [
+          {
+            name: "trellis-session-start",
+            trigger: "SessionStart",
+            action: {
+              type: "command",
+              command: `${getPythonCommandForPlatform()} .kiro/hooks/session-start.py`,
+            },
+          },
+        ],
+      },
+      null,
+      2,
+    ) + "\n",
+  );
   return files;
 }

@@ -24,7 +24,8 @@ import { loadHashes } from "../utils/template-hash.js";
 // what its platform installs, and lives next to any residual behavior.
 import { collectClaudeTemplates, configureClaude } from "./claude.js";
 import { collectCursorTemplates } from "./cursor.js";
-import { collectOpenCodeTemplates } from "./opencode.js";
+import { collectOpenCodeTemplates, configureOpenCode } from "./opencode.js";
+import { resolveOpenCodeVersion } from "../utils/opencode-version.js";
 import { collectCodexTemplates, configureCodex } from "./codex.js";
 import { collectKiloTemplates } from "./kilo.js";
 import { collectKiroTemplates } from "./kiro.js";
@@ -60,7 +61,10 @@ interface PlatformFunctions {
   /** Configure platform during init (copy templates to project) */
   configure: (cwd: string, options?: PlatformConfigureOptions) => Promise<void>;
   /** Collect template files for update tracking. Undefined = platform skipped during update. */
-  collectTemplates?: () => Map<string, string>;
+  collectTemplates?: (
+    cwd?: string,
+    options?: PlatformConfigureOptions,
+  ) => Map<string, string>;
 }
 
 /**
@@ -88,7 +92,15 @@ const PLATFORM_FUNCTIONS: Record<AITool, PlatformFunctions> = {
     collectTemplates: collectClaudeTemplates,
   },
   cursor: fromTemplates(collectCursorTemplates),
-  opencode: fromTemplates(collectOpenCodeTemplates),
+  opencode: {
+    configure: configureOpenCode,
+    collectTemplates: (cwd, options) => {
+      const version = cwd
+        ? resolveOpenCodeVersion(cwd, options?.opencodeVersion)
+        : options?.opencodeVersion;
+      return collectOpenCodeTemplates(version);
+    },
+  },
   codex: { configure: configureCodex, collectTemplates: collectCodexTemplates },
   kilo: fromTemplates(collectKiloTemplates),
   kiro: fromTemplates(collectKiroTemplates),
@@ -141,7 +153,7 @@ export function getConfiguredPlatforms(cwd: string): Set<AITool> {
 
   for (const id of PLATFORM_IDS) {
     const configDir = AI_TOOLS[id].configDir;
-    const templates = collectPlatformTemplates(id);
+    const templates = collectPlatformTemplates(id, cwd);
     const hasTrackedTemplate = [...(templates?.keys() ?? [])].some(
       (relativePath) =>
         (relativePath === configDir ||
@@ -151,6 +163,16 @@ export function getConfiguredPlatforms(cwd: string): Set<AITool> {
     if (hasTrackedTemplate) {
       platforms.add(id);
     }
+  }
+  // 兼容旧版 Antigravity（从 `.agent/` 迁至 `.agents/` 之前的已配置项目）
+  const hasLegacyAntigravity = Object.keys(hashes).some(
+    (relativePath) =>
+      relativePath === ".agent/hooks.json" ||
+      relativePath === ".agent/hooks/session-start.py" ||
+      relativePath.startsWith(".agent/skills/trellis-"),
+  );
+  if (hasLegacyAntigravity) {
+    platforms.add("antigravity");
   }
   // Back-compat: Windsurf was renamed to Devin. Require Trellis ownership or
   // a Trellis-namespaced workflow so a native Windsurf directory is not enough.
@@ -221,8 +243,10 @@ export function configurePlatform(
  */
 export function collectPlatformTemplates(
   platformId: AITool,
+  cwd?: string,
+  options?: PlatformConfigureOptions,
 ): Map<string, string> | undefined {
-  const map = PLATFORM_FUNCTIONS[platformId].collectTemplates?.();
+  const map = PLATFORM_FUNCTIONS[platformId].collectTemplates?.(cwd, options);
   return map ? renderTemplateMap(map) : map;
 }
 

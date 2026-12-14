@@ -1,22 +1,27 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import fs, { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
 import { getOpenCodeTemplatePath } from "../templates/extract.js";
 import { toPosix } from "../utils/posix.js";
+import {
+  cleanupOpenCodeEntryDirectory,
+  DEFAULT_OPENCODE_VERSION,
+  OPENCODE_ENTRIES,
+  resolveOpenCodeSwitchRemovals,
+  resolveOpenCodeVersion,
+  type OpenCodeVersion,
+} from "../utils/opencode-version.js";
+import { removeHash } from "../utils/template-hash.js";
 import {
   collectSkillTemplates,
   replacePythonCommandLiterals,
   resolveBundledSkills,
   resolveCommands,
   resolveSkills,
+  writeTemplateMap,
+  type PlatformConfigureOptions,
 } from "./shared.js";
 
-/**
- * Files under packages/cli/src/templates/opencode/ that are NOT user-facing
- * assets (build artifacts, runtime caches, etc.). The template dir has a
- * real package.json that declares the @opencode-ai/plugin dep — that one
- * IS user-facing and must be shipped.
- */
 const EXCLUDE_PATTERNS = [
   ".d.ts",
   ".d.ts.map",
@@ -36,16 +41,14 @@ function shouldExclude(filename: string): boolean {
   return false;
 }
 
-/**
- * Walk the opencode template directory and produce a `Map<relPath, content>`
- * rooted at `.opencode/`. Shared by both `configureOpenCode` (init-time write)
- * and `collectOpenCodeTemplates` (update-time hash tracking) so the two paths
- * always agree on the exact file set. `commands/` is handled separately (sourced
- * from common template context, not from this directory tree).
- */
-function walkOpenCodeTemplateDir(): Map<string, string> {
+const OPENCODE_V2_PACKAGE_JSON = `${JSON.stringify({ type: "module" }, null, 2)}\n`;
+
+function walkOpenCodeTemplateDir(
+  version: OpenCodeVersion,
+): Map<string, string> {
   const files = new Map<string, string>();
   const sourcePath = getOpenCodeTemplatePath();
+  const inactiveEntry = OPENCODE_ENTRIES[version === "2" ? "1" : "2"];
 
   function walk(relDir: string): void {
     const absDir = path.join(sourcePath, relDir);
@@ -55,18 +58,17 @@ function walkOpenCodeTemplateDir(): Map<string, string> {
       const relEntry = relDir ? path.join(relDir, entry) : entry;
       const stat = statSync(absEntry);
       if (stat.isDirectory()) {
-        // Skip commands/ — that's sourced from common/ templates, not the
-        // opencode/ dir. Including both paths would double-write.
-        if (relEntry === "commands") continue;
+        if (relEntry === "commands" || relEntry === "agents") continue;
         walk(relEntry);
       } else {
+        const targetPosix = toPosix(path.join(".opencode", relEntry));
+        if (targetPosix === inactiveEntry) continue;
+        if (targetPosix === ".opencode/package.json" && version === "2") {
+          files.set(targetPosix, OPENCODE_V2_PACKAGE_JSON);
+          continue;
+        }
         const content = readFileSync(absEntry, "utf-8");
-        // Map keys are logical paths used as cross-platform hash keys / lookup
-        // keys downstream. Always POSIX, regardless of host OS.
-        files.set(
-          toPosix(path.join(".opencode", relEntry)),
-          replacePythonCommandLiterals(content),
-        );
+        files.set(targetPosix, replacePythonCommandLiterals(content));
       }
     }
   }
@@ -76,10 +78,15 @@ function walkOpenCodeTemplateDir(): Map<string, string> {
 }
 
 /**
- * The opencode file set — written at init and diffed by `trellis update`.
+ * 收集 OpenCode 受管文件集合（支持 V1/V2 双协议，新项目默认 V2）。
+ *
+ * Args:
+ *   version: 协议版本（"1" 或 "2"），默认 V2。
  */
-export function collectOpenCodeTemplates(): Map<string, string> {
-  const files = walkOpenCodeTemplateDir();
+export function collectOpenCodeTemplates(
+  version: OpenCodeVersion = DEFAULT_OPENCODE_VERSION,
+): Map<string, string> {
+  const files = walkOpenCodeTemplateDir(version);
   const ctx = AI_TOOLS.opencode.templateContext;
   for (const cmd of resolveCommands(ctx)) {
     files.set(`.opencode/commands/trellis/${cmd.name}.md`, cmd.content);
@@ -92,4 +99,24 @@ export function collectOpenCodeTemplates(): Map<string, string> {
     files.set(filePath, content);
   }
   return files;
+}
+
+/**
+ * 按协议决议配置 OpenCode 资产，并在显式跨协议切换时清理旧入口文件。
+ */
+export async function configureOpenCode(
+  cwd: string,
+  options?: PlatformConfigureOptions,
+): Promise<void> {
+  const version = resolveOpenCodeVersion(cwd, options?.opencodeVersion);
+  const removals = resolveOpenCodeSwitchRemovals(cwd, version);
+  for (const rel of removals) {
+    const abs = path.join(cwd, rel);
+    if (fs.existsSync(abs)) {
+      fs.unlinkSync(abs);
+      cleanupOpenCodeEntryDirectory(cwd, rel);
+      removeHash(cwd, rel);
+    }
+  }
+  await writeTemplateMap(cwd, collectOpenCodeTemplates(version));
 }

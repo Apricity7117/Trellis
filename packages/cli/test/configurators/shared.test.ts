@@ -579,29 +579,19 @@ describe("resolveSkillsNeutral / resolveAllAsSkillsNeutral", () => {
 // ---------------------------------------------------------------------------
 
 describe("wrapWithOmpFrontmatter", () => {
-  it("wraps continue command with description-only frontmatter", () => {
+  it("wraps remember command with description-only frontmatter", () => {
     const content =
-      "# Continue Current Task\n\nResume work on the current task.";
-    const result = wrapWithOmpFrontmatter("continue", content);
+      "# Remember Project Rule\n\nSave a confirmed project rule in place.";
+    const result = wrapWithOmpFrontmatter("remember", content);
     expect(result).toMatch(/^---\ndescription: .+\n---\n\n/);
-    expect(result).not.toContain("# Continue Current Task");
-    expect(result).toContain("Resume work on the current task.");
+    expect(result).not.toContain("# Remember Project Rule");
+    expect(result).toContain("Save a confirmed project rule in place.");
     expect(result).not.toContain("argument-hint");
   });
 
-  it("wraps finish-work command with description + argument-hint", () => {
-    const content = "# Finish Work\n\nWrap up the current session.";
-    const result = wrapWithOmpFrontmatter("finish-work", content);
-    expect(result).toMatch(
-      /^---\ndescription: .+\nargument-hint: "\[task-name\]"\n---\n\n/,
-    );
-    expect(result).not.toContain("# Finish Work");
-    expect(result).toContain("Wrap up the current session.");
-  });
-
   it("strips trellis- prefix before looking up description", () => {
-    const content = "# Continue Current Task\n\nBody text.";
-    const result = wrapWithOmpFrontmatter("trellis-continue", content);
+    const content = "# Remember\n\nBody text.";
+    const result = wrapWithOmpFrontmatter("trellis-remember", content);
     expect(result).toMatch(/^---\ndescription: /);
     expect(result).toContain("Body text.");
   });
@@ -614,41 +604,27 @@ describe("wrapWithOmpFrontmatter", () => {
 
   it("preserves body content after H1 removal", () => {
     const content = "# Title\n\nLine 1\n\nLine 2\n\n## Section\n\nMore text.";
-    const result = wrapWithOmpFrontmatter("continue", content);
+    const result = wrapWithOmpFrontmatter("remember", content);
     expect(result).toContain("Line 1\n\nLine 2\n\n## Section\n\nMore text.");
   });
 });
 
 // ---------------------------------------------------------------------------
-// filterCommands (via resolveCommands / resolveAllAsSkills)
+// lightweight command & skill set
 // ---------------------------------------------------------------------------
 
-describe("command filtering by hasHooks", () => {
-  it("omits start when hasHooks is true even if agentCapable is false (Antigravity)", () => {
-    const ctx = AI_TOOLS.antigravity.templateContext;
-    expect(ctx.agentCapable).toBe(false);
-    expect(ctx.hasHooks).toBe(true);
+describe("lightweight commands & skills", () => {
+  it("ships remember as the sole command and update-spec as the core skill", () => {
+    for (const ctx of [
+      AI_TOOLS.antigravity.templateContext,
+      AI_TOOLS.codex.templateContext,
+      AI_TOOLS.devin.templateContext,
+    ]) {
+      const commands = resolveCommands(ctx).map((c) => c.name);
+      expect(commands).toEqual(["remember"]);
 
-    const commands = resolveCommands(ctx).map((c) => c.name);
-    expect(commands).not.toContain("start");
-    expect(commands).toContain("continue");
-    expect(commands).toContain("finish-work");
-
-    const skills = resolveAllAsSkills(ctx).map((s) => s.name);
-    expect(skills).not.toContain("trellis-start");
-    expect(skills).toContain("trellis-continue");
-    expect(skills).toContain("trellis-finish-work");
-  });
-
-  it("keeps start when hasHooks is false regardless of agentCapable", () => {
-    const codexSkills = resolveAllAsSkills(AI_TOOLS.codex.templateContext).map(
-      (s) => s.name,
-    );
-    expect(codexSkills).toContain("trellis-start");
-
-    const devinCommands = resolveCommands(AI_TOOLS.devin.templateContext).map(
-      (c) => c.name,
-    );
-    expect(devinCommands).toContain("start");
+      const skills = resolveAllAsSkills(ctx).map((s) => s.name);
+      expect(skills).toEqual(["trellis-remember", "trellis-update-spec"]);
+    }
   });
 });

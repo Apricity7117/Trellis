@@ -89,12 +89,18 @@ describe("init() integration", () => {
   it("#1 creates expected directory structure with defaults", async () => {
     await init({ yes: true });
 
-    // Core workflow structure
+    // Core workflow structure (lightweight: research/ + tasks/, no default workflow.md)
     expect(fs.existsSync(path.join(tmpDir, DIR_NAMES.WORKFLOW))).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, PATHS.SCRIPTS))).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, PATHS.WORKSPACE))).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, PATHS.TASKS))).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, PATHS.SPEC))).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".trellis", "research", "README.md")),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, PATHS.WORKFLOW_GUIDE_FILE))).toBe(
+      false,
+    );
 
     // Default platforms: cursor + claude
     expect(fs.existsSync(path.join(tmpDir, ".cursor"))).toBe(true);
@@ -115,21 +121,15 @@ describe("init() integration", () => {
     // Root files
     expect(fs.existsSync(path.join(tmpDir, "AGENTS.md"))).toBe(true);
 
-    // Built-in multi-file skills are installed for default platforms.
+    // Lightweight bundled skills are installed for default platforms (no removed skills).
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".claude", "skills", "trellis-meta", "SKILL.md"),
+        path.join(tmpDir, ".claude", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(
-          tmpDir,
-          ".claude",
-          "skills",
-          "trellis-spec-bootstrap",
-          "SKILL.md",
-        ),
+        path.join(tmpDir, ".claude", "skills", "trellis-task", "SKILL.md"),
       ),
     ).toBe(true);
     expect(
@@ -138,13 +138,17 @@ describe("init() integration", () => {
           tmpDir,
           ".cursor",
           "skills",
-          "trellis-meta",
+          "trellis-plan",
           "references",
-          "local-architecture",
-          "overview.md",
+          "grilling.md",
         ),
       ),
     ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".claude", "skills", "trellis-meta", "SKILL.md"),
+      ),
+    ).toBe(false);
   });
 
   it("#1a writes .gitattributes with the journal merge=union rule (#415)", async () => {
@@ -194,7 +198,7 @@ describe("init() integration", () => {
     expect(fs.existsSync(path.join(tmpDir, ".kimi-code"))).toBe(false);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".claude", "skills", "trellis-meta", "SKILL.md"),
+        path.join(tmpDir, ".claude", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
   });
@@ -222,62 +226,34 @@ describe("init() integration", () => {
     await init({ yes: true, codex: true });
 
     expect(fs.existsSync(path.join(tmpDir, ".agents", "skills"))).toBe(true);
-    // Codex SessionStart hook was removed (de-recursion fix); the
-    // <trellis-bootstrap> notice in inject-workflow-state.py invokes
-    // `$trellis-start` to load workflow context, so the skill is emitted.
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".agents", "skills", "trellis-start", "SKILL.md"),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(
-          tmpDir,
-          ".agents",
-          "skills",
-          "trellis-finish-work",
-          "SKILL.md",
-        ),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".agents", "skills", "trellis-continue", "SKILL.md"),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".agents", "skills", "trellis-meta", "SKILL.md"),
-      ),
-    ).toBe(true);
+    for (const skill of [
+      "trellis-remember",
+      "trellis-update-spec",
+      "trellis-plan",
+      "trellis-task",
+      "trellis-session-insight",
+    ]) {
+      expect(
+        fs.existsSync(path.join(tmpDir, ".agents", "skills", skill, "SKILL.md")),
+        `missing ${skill}`,
+      ).toBe(true);
+    }
     expect(
       fs.existsSync(
         path.join(
           tmpDir,
           ".agents",
           "skills",
-          "trellis-meta",
+          "trellis-plan",
           "references",
-          "local-architecture",
-          "overview.md",
+          "grilling.md",
         ),
       ),
     ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".codex", "skills", "trellis-meta", "SKILL.md"),
-      ),
-    ).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".codex", "config.toml"))).toBe(
       true,
     );
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".codex", "agents", "trellis-check.toml"),
-      ),
-    ).toBe(true);
-    // parallel skill removed — platform-native worktree features used instead
+    expect(fs.existsSync(path.join(tmpDir, ".codex", "agents"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".codex", "hooks.json"))).toBe(true);
     expect(
       fs.existsSync(path.join(tmpDir, ".codex", "hooks", "session-start.py")),
@@ -295,78 +271,66 @@ describe("init() integration", () => {
       __version?: number;
       hashes?: Record<string, string>;
     };
-    const hashes = hashesFile.hashes ?? {};
-    const trackedPaths = Object.keys(hashes).map((p) => p.replace(/\\/g, "/"));
-    expect(trackedPaths).toContain(".agents/skills/trellis-meta/SKILL.md");
-    expect(trackedPaths).toContain(
-      ".agents/skills/trellis-meta/references/local-architecture/overview.md",
+    const trackedPaths = Object.keys(hashesFile.hashes ?? {}).map((p) =>
+      p.replace(/\\/g, "/"),
     );
+    expect(trackedPaths).toContain(".agents/skills/trellis-plan/SKILL.md");
     expect(trackedPaths).toContain(
-      ".agents/skills/trellis-spec-bootstrap/SKILL.md",
+      ".agents/skills/trellis-plan/references/grilling.md",
     );
+    expect(trackedPaths).toContain(".agents/skills/trellis-task/SKILL.md");
     expect(trackedPaths).toContain(
-      ".agents/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      ".agents/skills/trellis-task/references/resuming.md",
     );
   });
 
-  it("#3c kiro platform creates .kiro/skills", async () => {
+  it("#3c kiro platform creates .kiro/skills and SessionStart-only hook", async () => {
     await init({ yes: true, kiro: true });
 
     expect(fs.existsSync(path.join(tmpDir, ".kiro", "skills"))).toBe(true);
-    // Kiro is agent-capable → trellis-start skill not emitted.
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".kiro", "skills", "trellis-start", "SKILL.md"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".kiro", "skills", "trellis-finish-work", "SKILL.md"),
+        path.join(tmpDir, ".kiro", "skills", "trellis-remember", "SKILL.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".kiro", "skills", "trellis-continue", "SKILL.md"),
+        path.join(tmpDir, ".kiro", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".kiro", "skills", "trellis-check", "SKILL.md"),
+        path.join(tmpDir, ".kiro", "skills", "trellis-task", "SKILL.md"),
       ),
     ).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".kiro", "hooks", "trellis.json")),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".kiro", "agents"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".cursor"))).toBe(false);
   });
 
-  it("#3d antigravity platform creates .agent/hooks.json, hooks, and skills without .agent/workflows", async () => {
+  it("#3d antigravity platform creates official .agents/ hooks and 5 lightweight skills", async () => {
     await init({ yes: true, antigravity: true });
 
-    expect(fs.existsSync(path.join(tmpDir, ".agent", "hooks.json"))).toBe(true);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".agent", "hooks", "session-start.py")),
-    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".agents", "hooks.json"))).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".agent", "skills", "trellis-continue", "SKILL.md"),
+        path.join(tmpDir, ".agents", "hooks", "trellis", "session-start.py"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(
-          tmpDir,
-          ".agent",
-          "skills",
-          "trellis-finish-work",
-          "SKILL.md",
-        ),
+        path.join(tmpDir, ".agents", "skills", "trellis-remember", "SKILL.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".agent", "skills", "trellis-start", "SKILL.md"),
+        path.join(tmpDir, ".agents", "skills", "trellis-plan", "SKILL.md"),
       ),
-    ).toBe(false);
-    expect(fs.existsSync(path.join(tmpDir, ".agent", "workflows"))).toBe(false);
+    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".agent"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".cursor"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".gemini"))).toBe(false);
@@ -378,7 +342,7 @@ describe("init() integration", () => {
     expect(fs.existsSync(path.join(tmpDir, ".devin", "workflows"))).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".devin", "workflows", "trellis-start.md"),
+        path.join(tmpDir, ".devin", "workflows", "trellis-remember.md"),
       ),
     ).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
@@ -386,16 +350,14 @@ describe("init() integration", () => {
   });
 
   it("#3f-alias deprecated --windsurf still configures Devin (.devin/workflows)", async () => {
-    // Windsurf was renamed to Devin; --windsurf remains a deprecated alias.
     await init({ yes: true, windsurf: true });
 
     expect(fs.existsSync(path.join(tmpDir, ".devin", "workflows"))).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".devin", "workflows", "trellis-start.md"),
+        path.join(tmpDir, ".devin", "workflows", "trellis-remember.md"),
       ),
     ).toBe(true);
-    // Should NOT write the old .windsurf/ directory.
     expect(fs.existsSync(path.join(tmpDir, ".windsurf", "workflows"))).toBe(
       false,
     );
@@ -406,14 +368,15 @@ describe("init() integration", () => {
 
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".qoder", "commands", "trellis-finish-work.md"),
+        path.join(tmpDir, ".qoder", "commands", "trellis-remember.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".qoder", "skills", "trellis-brainstorm", "SKILL.md"),
+        path.join(tmpDir, ".qoder", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".qoder", "agents"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".cursor"))).toBe(false);
   });
@@ -424,26 +387,14 @@ describe("init() integration", () => {
     expect(
       fs.existsSync(path.join(tmpDir, ".codebuddy", "commands", "trellis")),
     ).toBe(true);
-    // CodeBuddy is agent-capable → start.md not emitted.
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".codebuddy", "commands", "trellis", "start.md"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(
-          tmpDir,
-          ".codebuddy",
-          "commands",
-          "trellis",
-          "finish-work.md",
-        ),
+        path.join(tmpDir, ".codebuddy", "commands", "trellis", "remember.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".codebuddy", "commands", "trellis", "continue.md"),
+        path.join(tmpDir, ".codebuddy", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
@@ -454,24 +405,15 @@ describe("init() integration", () => {
     await init({ yes: true, copilot: true });
 
     expect(fs.existsSync(path.join(tmpDir, ".github", "prompts"))).toBe(true);
-    // Copilot is agent-capable → start.prompt.md not emitted.
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".github", "prompts", "remember.prompt.md"),
+      ),
+    ).toBe(true);
     expect(
       fs.existsSync(path.join(tmpDir, ".github", "prompts", "start.prompt.md")),
     ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".github", "prompts", "finish-work.prompt.md"),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".github", "prompts", "continue.prompt.md"),
-      ),
-    ).toBe(true);
 
-    expect(
-      fs.existsSync(path.join(tmpDir, ".github", "copilot", "hooks")),
-    ).toBe(true);
     expect(
       fs.existsSync(
         path.join(tmpDir, ".github", "copilot", "hooks", "session-start.py"),
@@ -498,14 +440,12 @@ describe("init() integration", () => {
       ".template-hashes.json",
     );
     const hashesFile = JSON.parse(fs.readFileSync(hashFile, "utf-8")) as {
-      __version?: number;
       hashes?: Record<string, string>;
     };
-    const hashes = hashesFile.hashes ?? {};
-    const trackedPaths = Object.keys(hashes).map((p) => p.replace(/\\/g, "/"));
-    expect(trackedPaths).not.toContain(".github/prompts/start.prompt.md");
-    expect(trackedPaths).toContain(".github/prompts/finish-work.prompt.md");
-    expect(trackedPaths).toContain(".github/prompts/continue.prompt.md");
+    const trackedPaths = Object.keys(hashesFile.hashes ?? {}).map((p) =>
+      p.replace(/\\/g, "/"),
+    );
+    expect(trackedPaths).toContain(".github/prompts/remember.prompt.md");
     expect(trackedPaths).toContain(COPILOT_INSTRUCTIONS_PATH);
     expect(trackedPaths).toContain(".github/copilot/hooks.json");
     expect(trackedPaths).toContain(".github/hooks/trellis.json");
@@ -517,22 +457,13 @@ describe("init() integration", () => {
   it("#3e gemini platform creates .gemini/commands/trellis", async () => {
     await init({ yes: true, gemini: true });
     expect(
-      fs.existsSync(path.join(tmpDir, ".gemini", "commands", "trellis")),
-    ).toBe(true);
-    // Gemini is agent-capable → start.toml not emitted.
-    expect(
       fs.existsSync(
-        path.join(tmpDir, ".gemini", "commands", "trellis", "start.toml"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".gemini", "commands", "trellis", "finish-work.toml"),
+        path.join(tmpDir, ".gemini", "commands", "trellis", "remember.toml"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".gemini", "commands", "trellis", "continue.toml"),
+        path.join(tmpDir, ".agents", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
@@ -541,55 +472,36 @@ describe("init() integration", () => {
 
   it("#3j droid platform creates commands + skills", async () => {
     await init({ yes: true, droid: true });
-    // Droid is agent-capable → start.md not emitted.
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".factory", "commands", "trellis", "start.md"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".factory", "commands", "trellis", "finish-work.md"),
+        path.join(tmpDir, ".factory", "commands", "trellis", "remember.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".factory", "commands", "trellis", "continue.md"),
+        path.join(tmpDir, ".factory", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
-    // Skills (trellis- prefix)
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".factory", "skills", "trellis-check", "SKILL.md"),
-      ),
-    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".factory", "droids"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, ".cursor"))).toBe(false);
   });
 
-  it("#3k pi platform creates extension-backed prompts, skills, and agents", async () => {
+  it("#3k pi platform creates slim extension, remember prompt, and shared skills", async () => {
     await init({ yes: true, pi: true });
 
     expect(fs.existsSync(path.join(tmpDir, ".pi", "settings.json"))).toBe(true);
     expect(
-      fs.existsSync(path.join(tmpDir, ".pi", "prompts", "trellis-start.md")),
-    ).toBe(true);
-    expect(
       fs.existsSync(
-        path.join(tmpDir, ".pi", "prompts", "trellis-finish-work.md"),
+        path.join(tmpDir, ".pi", "prompts", "trellis-remember.md"),
       ),
     ).toBe(true);
     expect(
-      fs.existsSync(path.join(tmpDir, ".pi", "prompts", "trellis-continue.md")),
-    ).toBe(true);
-    expect(
       fs.existsSync(
-        path.join(tmpDir, ".agents", "skills", "trellis-check", "SKILL.md"),
+        path.join(tmpDir, ".agents", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".pi", "agents", "trellis-implement.md")),
-    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".pi", "agents"))).toBe(false);
     expect(
       fs.existsSync(
         path.join(tmpDir, ".pi", "extensions", "trellis", "index.ts"),
@@ -605,87 +517,34 @@ describe("init() integration", () => {
       ".template-hashes.json",
     );
     const hashesFile = JSON.parse(fs.readFileSync(hashFile, "utf-8")) as {
-      __version?: number;
       hashes?: Record<string, string>;
     };
-    const hashes = hashesFile.hashes ?? {};
-    const trackedPaths = Object.keys(hashes).map((p) => p.replace(/\\/g, "/"));
+    const trackedPaths = Object.keys(hashesFile.hashes ?? {}).map((p) =>
+      p.replace(/\\/g, "/"),
+    );
     const piTemplates = collectPlatformTemplates("pi");
     expect(piTemplates).toBeInstanceOf(Map);
-    if (!piTemplates) {
-      throw new Error("Expected Pi templates to be collectable");
-    }
-    const expectedPiPaths = [...piTemplates.keys()];
-    expect(trackedPaths).toEqual(expect.arrayContaining(expectedPiPaths));
+    expect(trackedPaths).toEqual(
+      expect.arrayContaining([...(piTemplates?.keys() ?? [])]),
+    );
   });
 
-  it("#3m kimi platform creates shared skills and .kimi-code skills", async () => {
+  it("#3m kimi platform creates shared skills and .kimi-code remember skill", async () => {
     await init({ yes: true, kimi: true });
 
-    // Shared workflow + bundled skills → .agents/skills/
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".agents", "skills", "trellis-check", "SKILL.md"),
+        path.join(tmpDir, ".agents", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".agents", "skills", "trellis-meta", "SKILL.md"),
+        path.join(tmpDir, ".kimi-code", "skills", "trellis-remember", "SKILL.md"),
       ),
     ).toBe(true);
-
-    // Kimi-private skills: commands-as-skills + agent prompts
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".kimi-code", "skills", "trellis-start", "SKILL.md"),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(
-          tmpDir,
-          ".kimi-code",
-          "skills",
-          "trellis-continue",
-          "SKILL.md",
-        ),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(
-          tmpDir,
-          ".kimi-code",
-          "skills",
-          "trellis-finish-work",
-          "SKILL.md",
-        ),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(
-          tmpDir,
-          ".kimi-code",
-          "skills",
-          "trellis-implement",
-          "SKILL.md",
-        ),
-      ),
-    ).toBe(true);
-
-    // Custom sub-agent definitions → .kimi-code/agents/
-    for (const name of [
-      "trellis-implement",
-      "trellis-check",
-      "trellis-research",
-    ]) {
-      expect(
-        fs.existsSync(path.join(tmpDir, ".kimi-code", "agents", `${name}.md`)),
-      ).toBe(true);
-    }
-
-    // Kimi has no project-level hooks/settings surface.
+    expect(fs.existsSync(path.join(tmpDir, ".kimi-code", "agents"))).toBe(
+      false,
+    );
     expect(fs.existsSync(path.join(tmpDir, ".kimi-code", "hooks"))).toBe(false);
     expect(
       fs.existsSync(path.join(tmpDir, ".kimi-code", "settings.json")),
@@ -699,26 +558,21 @@ describe("init() integration", () => {
       ".template-hashes.json",
     );
     const hashesFile = JSON.parse(fs.readFileSync(hashFile, "utf-8")) as {
-      __version?: number;
       hashes?: Record<string, string>;
     };
-    const hashes = hashesFile.hashes ?? {};
-    const trackedPaths = Object.keys(hashes).map((p) => p.replace(/\\/g, "/"));
+    const trackedPaths = Object.keys(hashesFile.hashes ?? {}).map((p) =>
+      p.replace(/\\/g, "/"),
+    );
     const kimiTemplates = collectPlatformTemplates("kimi");
     expect(kimiTemplates).toBeInstanceOf(Map);
-    if (!kimiTemplates) {
-      throw new Error("Expected Kimi templates to be collectable");
-    }
-    const expectedKimiPaths = [...kimiTemplates.keys()];
-    expect(trackedPaths).toEqual(expect.arrayContaining(expectedKimiPaths));
+    expect(trackedPaths).toEqual(
+      expect.arrayContaining([...(kimiTemplates?.keys() ?? [])]),
+    );
   });
 
-  it("#3l trae platform writes hooks, commands, agents, and tracked templates", async () => {
+  it("#3l trae platform writes SessionStart hook, remember command, skills, and tracked templates", async () => {
     await init({ yes: true, trae: true });
 
-    // Trae is agentCapable && hasHooks, so trellis-start is filtered like other
-    // SessionStart-backed platforms. The generated agents are still pull-based
-    // for sub-agent task context because Trae hooks cannot mutate sub-agent prompts.
     expect(fs.existsSync(path.join(tmpDir, ".trae", "hooks.json"))).toBe(true);
     expect(
       fs.existsSync(path.join(tmpDir, ".trae", "hooks", "session-start.py")),
@@ -727,26 +581,13 @@ describe("init() integration", () => {
       fs.existsSync(
         path.join(tmpDir, ".trae", "hooks", "inject-workflow-state.py"),
       ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".trae", "commands", "trellis-finish-work.md"),
-      ),
-    ).toBe(true);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".trae", "commands", "trellis-start.md")),
     ).toBe(false);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".trae", "agents", "trellis-implement.md"),
+        path.join(tmpDir, ".trae", "commands", "trellis-remember.md"),
       ),
     ).toBe(true);
-    expect(
-      fs.readFileSync(
-        path.join(tmpDir, ".trae", "agents", "trellis-implement.md"),
-        "utf-8",
-      ),
-    ).toContain("Load Trellis Context First");
+    expect(fs.existsSync(path.join(tmpDir, ".trae", "agents"))).toBe(false);
 
     const hashFile = path.join(
       tmpDir,
@@ -761,71 +602,26 @@ describe("init() integration", () => {
     );
     const traeTemplates = collectPlatformTemplates("trae");
     expect(traeTemplates).toBeInstanceOf(Map);
-    if (!traeTemplates) {
-      throw new Error("Expected Trae templates to be collectable");
-    }
     expect(trackedPaths).toEqual(
-      expect.arrayContaining([...traeTemplates.keys()]),
+      expect.arrayContaining([...(traeTemplates?.keys() ?? [])]),
     );
   });
 
-  it("#3m zcode platform filters start command and writes hooks (hasHooks=true)", async () => {
+  it("#3m zcode platform writes SessionStart hook and .zcode-owned skills without agents", async () => {
     await init({ yes: true, zcode: true });
 
-    // ZCode owns its private .zcode surface. Commands remain commands, while
-    // .zcode/skills contains workflow/bundled skills only. Since ZCode is
-    // agentCapable && hasHooks, the start command is filtered out (SessionStart
-    // hook injects equivalent context) and hook assets are written.
     expect(fs.existsSync(path.join(tmpDir, ".agents", "skills"))).toBe(false);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".agents", "skills", "trellis-start", "SKILL.md"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".zcode", "commands", "trellis", "start.md"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".zcode", "skills", "trellis-start", "SKILL.md"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".zcode", "skills", "trellis-continue", "SKILL.md"),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(
-          tmpDir,
-          ".zcode",
-          "skills",
-          "trellis-finish-work",
-          "SKILL.md",
-        ),
-      ),
-    ).toBe(false);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".zcode", "skills", "trellis-check", "SKILL.md"),
+        path.join(tmpDir, ".zcode", "commands", "trellis", "remember.md"),
       ),
     ).toBe(true);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".zcode", "agents", "trellis-implement.md"),
+        path.join(tmpDir, ".zcode", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".zcode", "agents", "trellis-check.md")),
-    ).toBe(true);
-    expect(
-      fs.existsSync(
-        path.join(tmpDir, ".zcode", "agents", "trellis-research.md"),
-      ),
-    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".zcode", "agents"))).toBe(false);
   });
 
   it("[issue-zcode-plugin-hint] zcode init prints a concise bilingual plugin hint", async () => {
@@ -857,65 +653,78 @@ describe("init() integration", () => {
     );
   });
 
-  it("#3n opencode platform emits start slash command", async () => {
+  it("#3n opencode platform defaults to V2 plugin and supports --opencode-version 1", async () => {
     await init({ yes: true, opencode: true });
 
-    // OpenCode is agentCapable && !hasHooks per registry (plugins/session-start.js
-    // provides equivalent injection, but the user-invocable /trellis:start is
-    // still emitted as fallback for plugin failures / manual reload).
+    expect(
+      fs.existsSync(path.join(tmpDir, ".opencode", "plugins", "trellis", "index.js")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".opencode", "plugins", "session-start.js")),
+    ).toBe(false);
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".opencode", "commands", "trellis", "start.md"),
+        path.join(tmpDir, ".opencode", "commands", "trellis", "remember.md"),
       ),
     ).toBe(true);
     expect(
-      fs.existsSync(
-        path.join(tmpDir, ".opencode", "commands", "trellis", "finish-work.md"),
+      JSON.parse(
+        fs.readFileSync(path.join(tmpDir, ".opencode", "package.json"), "utf-8"),
       ),
+    ).toEqual({ type: "module" });
+
+    // Explicit V1 switch removes V2 entry and writes V1 entry
+    await init({ yes: true, force: true, opencode: true, opencodeVersion: "1" });
+    expect(
+      fs.existsSync(path.join(tmpDir, ".opencode", "plugins", "session-start.js")),
     ).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".opencode", "plugins", "trellis", "index.js")),
+    ).toBe(false);
   });
 
-  it("#3o reasonix platform emits trellis-start skill without runAs:subagent", async () => {
+  it("#3o reasonix platform emits 5 lightweight skills without runAs:subagent", async () => {
     await init({ yes: true, reasonix: true });
 
-    // Reasonix is agentCapable && !hasHooks → trellis-start ships as a plain
-    // user-invocable skill. It must NOT carry the `runAs: subagent` frontmatter
-    // — that field is reserved for trellis-implement / trellis-check which run
-    // as isolated subagent loops.
-    const startSkill = path.join(
+    const rememberSkill = path.join(
       tmpDir,
       ".reasonix",
       "skills",
-      "trellis-start",
+      "trellis-remember",
       "SKILL.md",
     );
-    expect(fs.existsSync(startSkill)).toBe(true);
-    expect(fs.readFileSync(startSkill, "utf-8")).not.toContain(
+    expect(fs.existsSync(rememberSkill)).toBe(true);
+    expect(fs.readFileSync(rememberSkill, "utf-8")).not.toContain(
       "runAs: subagent",
     );
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".reasonix", "skills", "trellis-plan", "SKILL.md"),
+      ),
+    ).toBe(true);
   });
 
   it("#4 force mode overwrites previously modified files", async () => {
     await init({ yes: true, force: true });
 
-    const workflowMd = path.join(tmpDir, PATHS.WORKFLOW_GUIDE_FILE);
-    const original = fs.readFileSync(workflowMd, "utf-8");
-    fs.writeFileSync(workflowMd, "user modified content");
+    const configYaml = path.join(tmpDir, DIR_NAMES.WORKFLOW, "config.yaml");
+    const original = fs.readFileSync(configYaml, "utf-8");
+    fs.writeFileSync(configYaml, "user modified content");
 
     await init({ yes: true, force: true });
 
-    expect(fs.readFileSync(workflowMd, "utf-8")).toBe(original);
+    expect(fs.readFileSync(configYaml, "utf-8")).toBe(original);
   });
 
   it("#5 skip mode preserves previously modified files", async () => {
     await init({ yes: true, force: true });
 
-    const workflowMd = path.join(tmpDir, PATHS.WORKFLOW_GUIDE_FILE);
-    fs.writeFileSync(workflowMd, "user modified content");
+    const configYaml = path.join(tmpDir, DIR_NAMES.WORKFLOW, "config.yaml");
+    fs.writeFileSync(configYaml, "user modified content");
 
     await init({ yes: true, skipExisting: true });
 
-    expect(fs.readFileSync(workflowMd, "utf-8")).toBe("user modified content");
+    expect(fs.readFileSync(configYaml, "utf-8")).toBe("user modified content");
   });
 
   it("#6 re-init with force produces identical file set", async () => {
@@ -1162,7 +971,7 @@ describe("init() integration", () => {
     expect(configContent).toContain("default_package:");
   });
 
-  it("#15 monorepo: bootstrap task references per-package spec paths", async () => {
+  it("#15 monorepo: does not generate legacy 00-bootstrap-guidelines task", async () => {
     setupPnpmWorkspace(tmpDir, [
       { rel: "packages/core", name: "core" },
       { rel: "packages/ui", name: "ui" },
@@ -1170,41 +979,12 @@ describe("init() integration", () => {
 
     await init({ yes: true, user: "dev" });
 
-    const taskDir = path.join(tmpDir, PATHS.TASKS, "00-bootstrap-guidelines");
-    expect(fs.existsSync(taskDir)).toBe(true);
-
-    const taskJson = JSON.parse(
-      fs.readFileSync(path.join(taskDir, "task.json"), "utf-8"),
-    );
-
-    // task.json.subtasks is canonical string[] (child task dir names);
-    // per-package checklist items now live in prd.md as markdown checkboxes.
-    expect(Array.isArray(taskJson.subtasks)).toBe(true);
-    expect(taskJson.subtasks).toEqual([]);
-
-    // Canonical shape: legacy current_phase / next_action must NOT appear
-    expect(taskJson.current_phase).toBeUndefined();
-    expect(taskJson.next_action).toBeUndefined();
-
-    // relatedFiles point to spec/<name>/
-    expect(taskJson.relatedFiles).toContain(".trellis/spec/core/");
-    expect(taskJson.relatedFiles).toContain(".trellis/spec/ui/");
-
-    // prd.md mentions packages + renders per-package checklist items
-    const prd = fs.readFileSync(path.join(taskDir, "prd.md"), "utf-8");
-    const expectedPythonCmd =
-      process.platform === "win32" ? "python" : "python3";
-    expect(prd).toContain("core");
-    expect(prd).toContain("ui");
-    expect(prd).toContain("spec/");
-    expect(prd).toContain("- [ ] Fill guidelines for core");
-    expect(prd).toContain("- [ ] Fill guidelines for ui");
-    expect(prd).toContain(
-      `${expectedPythonCmd} ./.trellis/scripts/task.py finish`,
-    );
-    expect(prd).toContain(
-      `${expectedPythonCmd} ./.trellis/scripts/task.py archive 00-bootstrap-guidelines`,
-    );
+    expect(fs.existsSync(path.join(tmpDir, PATHS.TASKS))).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, PATHS.TASKS, "00-bootstrap-guidelines")),
+    ).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, PATHS.SPEC, "core"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, PATHS.SPEC, "ui"))).toBe(true);
   });
 
   it("#16 --no-monorepo skips detection even with workspace config", async () => {
@@ -1450,11 +1230,7 @@ describe("init() integration", () => {
     expect(matches).toHaveLength(1);
   });
 
-  // GitHub issue #267 — Windows users silently lose SessionStart injection
-  // because Python cold start exceeds the historical 10s timeout. Defaults
-  // were bumped to 30s (SessionStart) / 15s (UserPromptSubmit). This guards
-  // against future drift on the most common install path.
-  it("#19 init writes bumped hook timeouts (issue #267)", async () => {
+  it("#19 init writes bumped SessionStart hook timeouts (issue #267) without UserPromptSubmit", async () => {
     await init({ yes: true, claude: true });
 
     const settings = JSON.parse(
@@ -1462,125 +1238,22 @@ describe("init() integration", () => {
     ) as {
       hooks: {
         SessionStart: { hooks: { timeout: number }[] }[];
-        UserPromptSubmit: { hooks: { timeout: number }[] }[];
+        UserPromptSubmit?: unknown;
       };
+      statusLine?: unknown;
     };
 
+    expect(settings.hooks.SessionStart.length).toBeGreaterThan(0);
     for (const entry of settings.hooks.SessionStart) {
       for (const hook of entry.hooks) {
         expect(hook.timeout).toBeGreaterThanOrEqual(30);
       }
     }
-    for (const entry of settings.hooks.UserPromptSubmit) {
-      for (const hook of entry.hooks) {
-        expect(hook.timeout).toBeGreaterThanOrEqual(15);
-      }
-    }
-  });
-
-  // ===========================================================================
-  // Claude Code statusLine interactive opt-in (--with-statusline)
-  // ===========================================================================
-
-  /** Install an inquirer mock that answers the tools checkbox with claude and
-   *  the statusLine confirm with the given answer. Records every statusLine
-   *  confirm question so tests can assert it fired (or not) and its default. */
-  async function installStatuslinePromptMock(
-    withStatusline: boolean,
-  ): Promise<{ confirms: { name?: string; default?: boolean }[] }> {
-    const inquirer = (await import("inquirer")).default;
-    const confirms: { name?: string; default?: boolean }[] = [];
-    vi.mocked(inquirer.prompt).mockImplementation(((questions: unknown) => {
-      const q = Array.isArray(questions) ? questions[0] : questions;
-      const question = q as { name?: string; default?: boolean };
-      if (question.name === "tools") {
-        return Promise.resolve({ tools: ["claude"] });
-      }
-      if (question.name === "withStatusline") {
-        confirms.push(question);
-        return Promise.resolve({ withStatusline });
-      }
-      return Promise.resolve({});
-    }) as never);
-    return { confirms };
-  }
-
-  it("#24 interactive init: statusLine confirm Yes installs statusline artifacts", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    const { confirms } = await installStatuslinePromptMock(true);
-
-    await init({ user: "alice" });
-
-    // Asked exactly once, defaulting to No
-    expect(confirms).toHaveLength(1);
-    expect(confirms[0].default).toBe(false);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".claude", "hooks", "statusline.py")),
-    ).toBe(true);
-    const settings = JSON.parse(
-      fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
-    ) as Record<string, unknown>;
-    expect(settings).toHaveProperty("statusLine");
-  });
-
-  it("#25 interactive init: statusLine confirm No (default) installs nothing", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    const { confirms } = await installStatuslinePromptMock(false);
-
-    await init({ user: "alice" });
-
-    expect(confirms).toHaveLength(1);
+    expect(settings.hooks.UserPromptSubmit).toBeUndefined();
+    expect(settings.statusLine).toBeUndefined();
     expect(
       fs.existsSync(path.join(tmpDir, ".claude", "hooks", "statusline.py")),
     ).toBe(false);
-    const settings = JSON.parse(
-      fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
-    ) as Record<string, unknown>;
-    expect(settings).not.toHaveProperty("statusLine");
-  });
-
-  it("#26 -y mode never shows the statusLine confirm", async () => {
-    const { confirms } = await installStatuslinePromptMock(true);
-
-    await init({ yes: true, claude: true });
-
-    expect(confirms).toHaveLength(0);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".claude", "hooks", "statusline.py")),
-    ).toBe(false);
-  });
-
-  it("#27 --with-statusline skips the confirm and installs", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    // Would answer No if (wrongly) asked — flag must win without prompting
-    const { confirms } = await installStatuslinePromptMock(false);
-
-    await init({ user: "alice", claude: true, withStatusline: true });
-
-    expect(confirms).toHaveLength(0);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".claude", "hooks", "statusline.py")),
-    ).toBe(true);
-  });
-
-  it("#28 reinit add-platform: statusLine confirm fires for newly added claude", async () => {
-    // user is required so the bootstrap task is created — otherwise the second
-    // init routes through the aborted-init recovery instead of handleReinit
-    await init({ yes: true, cursor: true, user: "alice" });
-    expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
-
-    const { confirms } = await installStatuslinePromptMock(true);
-    await init({ claude: true });
-
-    expect(confirms).toHaveLength(1);
-    expect(confirms[0].default).toBe(false);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".claude", "hooks", "statusline.py")),
-    ).toBe(true);
-    const settings = JSON.parse(
-      fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
-    ) as Record<string, unknown>;
-    expect(settings).toHaveProperty("statusLine");
   });
 
   it("#28a issue #500: reinit configures Claude when native .claude settings already exist", async () => {
@@ -1591,7 +1264,7 @@ describe("init() integration", () => {
     await init({ yes: true, codex: true, user: "alice" });
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".claude", "skills", "trellis-meta", "SKILL.md"),
+        path.join(tmpDir, ".claude", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(false);
 
@@ -1599,29 +1272,11 @@ describe("init() integration", () => {
 
     expect(
       fs.existsSync(
-        path.join(tmpDir, ".claude", "skills", "trellis-meta", "SKILL.md"),
+        path.join(tmpDir, ".claude", "skills", "trellis-plan", "SKILL.md"),
       ),
     ).toBe(true);
     expect(fs.readFileSync(nativeSettingsPath, "utf-8")).toBe(
       '{"permissions":{"allow":[]}}\n',
     );
-  });
-
-  it("#29 reinit add-platform: no confirm when claude is already configured", async () => {
-    await init({ yes: true, claude: true, user: "alice" });
-
-    const { confirms } = await installStatuslinePromptMock(true);
-    // Re-running with --claude skips the already-configured platform — the
-    // confirm must be pre-filtered out, not asked and then silently ignored
-    await init({ claude: true });
-
-    expect(confirms).toHaveLength(0);
-    expect(
-      fs.existsSync(path.join(tmpDir, ".claude", "hooks", "statusline.py")),
-    ).toBe(false);
-    const settings = JSON.parse(
-      fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
-    ) as Record<string, unknown>;
-    expect(settings).not.toHaveProperty("statusLine");
   });
 });

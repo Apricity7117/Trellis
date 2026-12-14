@@ -34,12 +34,17 @@ import {
 import { compareVersions } from "../utils/compare-versions.js";
 import { toPosix } from "../utils/posix.js";
 import { setupProxy } from "../utils/proxy.js";
-import { emptyTaskJson } from "../utils/task-json.js";
+import {
+  cleanupOpenCodeEntryDirectory,
+  parseOpenCodeVersion,
+  resolveOpenCodeSwitchRemovals,
+  resolveOpenCodeVersion,
+  type OpenCodeVersion,
+} from "../utils/opencode-version.js";
 
 // Import templates for comparison
 import {
   getAllScripts,
-  getAllAgents,
   // Configuration
   configYamlTemplate,
   gitignoreTemplate,
@@ -59,7 +64,6 @@ import {
   collectPlatformTemplates,
 } from "../configurators/index.js";
 import { replacePythonCommandLiterals } from "../configurators/shared.js";
-import { preserveCodexAgentModelKeys } from "../configurators/codex.js";
 import { printZcodeSetupHint } from "../configurators/zcode.js";
 import { ensureGitattributes } from "../configurators/workflow.js";
 import { pruneOrphanManifestKeys } from "../utils/manifest-prune.js";
@@ -93,6 +97,7 @@ export interface UpdateOptions {
   createNew?: boolean;
   allowDowngrade?: boolean;
   migrate?: boolean;
+  opencodeVersion?: string;
 }
 
 interface FileChange {
@@ -113,7 +118,6 @@ interface ChangeAnalysis {
 
 type ConflictAction = "overwrite" | "skip" | "create-new";
 
-const CLAUDE_SETTINGS_PATH = ".claude/settings.json";
 const LEGACY_UNTRACKED_AGENTS_MD_BLOCK_HASHES = new Set<string>([
   // v0.5.0-beta.17 and earlier wrote AGENTS.md but did not hash-track it.
   // This hash is the pristine Trellis-managed block before the Subagents
@@ -704,44 +708,6 @@ function needsCodexUpgrade(cwd: string): boolean {
   return true;
 }
 
-function preserveExistingClaudeStatusLine(
-  cwd: string,
-  templates: Map<string, string>,
-): void {
-  const newSettingsContent = templates.get(CLAUDE_SETTINGS_PATH);
-  if (!newSettingsContent) return;
-
-  const settingsPath = path.join(cwd, CLAUDE_SETTINGS_PATH);
-  if (!fs.existsSync(settingsPath)) return;
-
-  try {
-    const existingSettings = JSON.parse(
-      fs.readFileSync(settingsPath, "utf-8"),
-    ) as Record<string, unknown>;
-
-    if (!Object.prototype.hasOwnProperty.call(existingSettings, "statusLine")) {
-      return;
-    }
-
-    const newSettings = JSON.parse(newSettingsContent) as Record<
-      string,
-      unknown
-    >;
-
-    if (Object.prototype.hasOwnProperty.call(newSettings, "statusLine")) {
-      return;
-    }
-
-    newSettings.statusLine = existingSettings.statusLine;
-    templates.set(
-      CLAUDE_SETTINGS_PATH,
-      `${JSON.stringify(newSettings, null, 2)}\n`,
-    );
-  } catch {
-    // Invalid local JSON is handled by the normal conflict path.
-  }
-}
-
 function preserveExistingRegistryConfig(cwd: string, template: string): string {
   const registry = loadSpecRegistryConfig(cwd);
   if (!registry) return template;
@@ -857,15 +823,8 @@ async function collectRegistrySpecTemplates(
 async function collectTemplateFiles(
   cwd: string,
   extraPlatforms?: Set<AITool>,
-  /**
-   * Bypass `update.skip` when collecting templates. Enable this for breaking
-   * releases so new files (e.g. `continue.md` added in 0.5.0) and template
-   * updates can land even under skip-protected paths. Without this, users with
-   * `.claude/commands/` in their skip list would silently miss new commands.
-   * Existing user customizations are still guarded at WRITE time via the
-   * "Modified by you" conflict prompt — they can skip per-file there.
-   */
   bypassUpdateSkip = false,
+  opencodeVersion?: OpenCodeVersion,
 ): Promise<Map<string, string>> {
   const files = new Map<string, string>();
   const platforms = getConfiguredPlatforms(cwd);
@@ -880,35 +839,28 @@ async function collectTemplateFiles(
     files.set(`${PATHS.SCRIPTS}/${scriptPath}`, content);
   }
 
-  // Channel runtime agent definitions (single source of truth: getAllAgents()).
-  // Backfilled by `trellis update` if missing so users who installed before the
-  // bundled agents existed pick them up. Edited files take the standard
-  // modified-file prompt path.
-  for (const [agentFile, content] of getAllAgents()) {
-    files.set(`${PATHS.AGENTS}/${agentFile}`, content);
-  }
-
   // Configuration
   files.set(
     `${DIR_NAMES.WORKFLOW}/config.yaml`,
     preserveExistingRegistryConfig(cwd, configYamlTemplate),
   );
   files.set(`${DIR_NAMES.WORKFLOW}/.gitignore`, gitignoreTemplate);
-  // workflow.md is included here because it is runtime-parsed by
-  // get_context.py and shared hooks. Keep it on the normal template update
-  // path: if the installed file still matches the tracked hash, update the
-  // whole file. If the user edited it, the standard modified-file prompt /
-  // --force behavior applies. Partial tag-block merging is unsafe because
-  // platform routing markers outside [workflow-state:*] blocks are also
-  // script-consumed.
-  files.set(`${DIR_NAMES.WORKFLOW}/workflow.md`, workflowMdTemplate);
-  // workspace/index.md stays excluded — it's runtime-appended by add_session.py
-  // (journal index) and has no script-parsed structure.
   files.set(FILE_NAMES.AGENTS, buildAgentsMdTemplate(cwd));
+
+  // 若项目已显式启用并哈希跟踪原生 workflow.md，更新时同步维护，否则保持轻量默认不写入
+  const trackedHashes = loadHashes(cwd);
+  if (
+    trackedHashes[PATHS.WORKFLOW_GUIDE_FILE] &&
+    fs.existsSync(path.join(cwd, ...PATHS.WORKFLOW_GUIDE_FILE.split("/")))
+  ) {
+    files.set(PATHS.WORKFLOW_GUIDE_FILE, workflowMdTemplate);
+  }
 
   // Platform-specific templates (only for configured platforms)
   for (const platformId of platforms) {
-    const platformFiles = collectPlatformTemplates(platformId);
+    const platformFiles = collectPlatformTemplates(platformId, cwd, {
+      opencodeVersion,
+    });
     if (platformFiles) {
       for (const [filePath, content] of platformFiles) {
         files.set(filePath, content);
@@ -921,17 +873,6 @@ async function collectTemplateFiles(
       }
     }
   }
-
-  // Users configure sub-agent models by editing `model` /
-  // `model_reasoning_effort` directly on the generated agent tomls. Preserve
-  // those two keys from the on-disk files into the freshly rendered desired
-  // content so a project whose only local edit is these keys is not flagged
-  // as a modified-file conflict by the hash comparison below.
-  if (platforms.has("codex")) {
-    preserveCodexAgentModelKeys(cwd, files);
-  }
-
-  preserveExistingClaudeStatusLine(cwd, files);
 
   for (const [filePath, content] of await collectRegistrySpecTemplates(cwd)) {
     files.set(filePath, content);
@@ -2259,11 +2200,35 @@ export async function update(options: UpdateOptions): Promise<void> {
       return md.breaking && md.recommendMigrate;
     })();
 
+  const explicitOpencodeVersion = parseOpenCodeVersion(options.opencodeVersion);
+  const configuredBefore = getConfiguredPlatforms(cwd);
+  if (
+    explicitOpencodeVersion &&
+    configuredBefore.has("opencode") &&
+    !options.dryRun
+  ) {
+    const targetVersion = resolveOpenCodeVersion(cwd, explicitOpencodeVersion);
+    const removals = resolveOpenCodeSwitchRemovals(
+      cwd,
+      targetVersion,
+      Boolean(options.force),
+    );
+    for (const rel of removals) {
+      const abs = path.join(cwd, rel);
+      if (fs.existsSync(abs)) {
+        fs.unlinkSync(abs);
+        cleanupOpenCodeEntryDirectory(cwd, rel);
+        removeHash(cwd, rel);
+      }
+    }
+  }
+
   // Collect templates (used for both migration classification and change analysis)
   const templates = await collectTemplateFiles(
     cwd,
     codexUpgradeNeeded ? new Set<AITool>(["codex"]) : undefined,
     breakingBypass,
+    explicitOpencodeVersion,
   );
 
   // Load update.skip paths (used for both safe-file-delete and template collection)
@@ -2835,54 +2800,36 @@ export async function update(options: UpdateOptions): Promise<void> {
           }
         }
 
-        // Build task.json — canonical 24-field shape via shared factory.
-        const taskTitle = `Migrate to v${cliVersion}`;
+        // 写入轻量迁移计划文档（不再生成 24 字段 task.json 或 prd.md）
         const todayStr = today.toISOString().split("T")[0];
-        const taskJson = emptyTaskJson({
-          id: taskSlug,
-          name: taskSlug,
-          title: taskTitle,
-          description: `Breaking change migration from v${projectVersion} to v${cliVersion}`,
-          status: "planning",
-          scope: "migration",
-          priority: "P1",
-          creator: "trellis-update",
-          assignee: currentDeveloper,
-          createdAt: todayStr,
-        });
-
-        // Write task.json
-        const taskJsonPath = path.join(taskDir, "task.json");
-        fs.writeFileSync(taskJsonPath, JSON.stringify(taskJson, null, 2));
-
-        // Build PRD content
-        let prdContent = `# Migration Task: Upgrade to v${cliVersion}\n\n`;
-        prdContent += `**Created**: ${todayStr}\n`;
-        prdContent += `**From Version**: ${projectVersion}\n`;
-        prdContent += `**To Version**: ${cliVersion}\n`;
-        prdContent += `**Assignee**: ${currentDeveloper}\n\n`;
-        prdContent += `## Status\n\n- [ ] Review migration guide\n- [ ] Update custom files\n- [ ] Run \`trellis update --migrate\`\n- [ ] Test workflows\n\n`;
+        let planContent = `# Migration Task: Upgrade to v${cliVersion}\n\n`;
+        planContent += `## Current state and next action\n\n`;
+        planContent += `Upgraded from v${projectVersion} to v${cliVersion}. Review the migration checklist below and verify updated integration.\n\n`;
+        planContent += `**Created**: ${todayStr}\n`;
+        planContent += `**From Version**: ${projectVersion}\n`;
+        planContent += `**To Version**: ${cliVersion}\n`;
+        planContent += `**Assignee**: ${currentDeveloper}\n\n`;
+        planContent += `## Acceptance criteria\n\n- [ ] Review migration guide\n- [ ] Update custom files if any\n- [ ] Run \`trellis update --migrate\`\n- [ ] Verify workflows\n\n`;
 
         for (const {
           version,
           guide,
           aiInstructions,
         } of metadata.migrationGuides) {
-          prdContent += `---\n\n## v${version} Migration Guide\n\n`;
-          prdContent += guide;
-          prdContent += "\n\n";
+          planContent += `---\n\n## v${version} Migration Guide\n\n`;
+          planContent += guide;
+          planContent += "\n\n";
 
           if (aiInstructions) {
-            prdContent += `### AI Assistant Instructions\n\n`;
-            prdContent += `When helping with this migration:\n\n`;
-            prdContent += aiInstructions;
-            prdContent += "\n\n";
+            planContent += `### AI Assistant Instructions\n\n`;
+            planContent += `When helping with this migration:\n\n`;
+            planContent += aiInstructions;
+            planContent += "\n\n";
           }
         }
 
-        // Write PRD
-        const prdPath = path.join(taskDir, "prd.md");
-        fs.writeFileSync(prdPath, prdContent);
+        const planPath = path.join(taskDir, "task_plan.md");
+        fs.writeFileSync(planPath, planContent);
 
         console.log("");
         console.log(chalk.bgCyan.black.bold(" 📋 MIGRATION TASK CREATED "));

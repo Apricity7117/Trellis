@@ -31,39 +31,6 @@
           }
         ]
       }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "task|Task",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "{{PYTHON_CMD}} .codebuddy/hooks/inject-subagent-context.py",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "matcher": "execute_command|Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "{{PYTHON_CMD}} .codebuddy/hooks/inject-shell-session-context.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "{{PYTHON_CMD}} .codebuddy/hooks/inject-workflow-state.py",
-            "timeout": 15
-          }
-        ]
-      }
     ]
   }
 }

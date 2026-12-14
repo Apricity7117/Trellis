@@ -30,6 +30,10 @@ export const agentsMdContent: string = readLocalTemplate("agents.md");
 export const workspaceIndexContent: string =
   readLocalTemplate("workspace-index.md");
 
+// Research directory README template
+export const researchReadmeContent: string =
+  readLocalTemplate("research-readme.md");
+
 // Backwards compatibility alias
 export const agentProgressIndexContent = workspaceIndexContent;
 

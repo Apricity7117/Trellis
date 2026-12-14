@@ -1,0 +1,4990 @@
+{
+  "version": "0.7.0",
+  "description": "Migrate default Trellis workflow to lightweight plan + execute mode with single slim SessionStart hook and 5 core skills",
+  "breaking": true,
+  "recommendMigrate": true,
+  "changelog": "**Lightweight Workflow Architecture (v0.7.0):**\n- Replaced heavy four-phase gated workflow with lightweight Plan (`trellis-plan`) + Task (`trellis-task`) + Remember (`trellis-remember`) + Update Spec (`trellis-update-spec`) + Session Insight (`trellis-session-insight`).\n- Kept `.trellis/tasks/` and `.trellis/tasks/archive/YYYY-MM/` directory layout with a slim `task.py` centered on `task_plan.md` (compatible with legacy `prd.md`, no mandatory `task.json` or JSONL manifests, `session_auto_commit: false` by default).\n- Removed per-turn, subagent, shell-bridge, and Claude statusLine hooks across all 22 platforms; retained only the bounded SessionStart hook (1200-char `.trellis/index.md` catalog, 4000-char total cap, no first-reply notice).\n- Upgraded Antigravity to official `.agents/` directory with `SessionStart` + `PreInvocation` compact handoff, and added OpenCode V1/V2 protocol support (V2 default for new projects).\n- Retained `trellis channel`, `trellis workflow`, `trellis ablate/restore`, and remote spec templates as silent optional CLI capabilities.",
+  "migrations": [
+    {
+      "type": "delete",
+      "from": ".trellis/scripts/common/task_context.py",
+      "description": "Removed JSONL context helper in lightweight workflow"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/scripts/common/task_store.py",
+      "description": "Merged into lightweight task.py"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/scripts/common/task_queue.py",
+      "description": "Removed heavy task queue helper"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/scripts/common/task_utils.py",
+      "description": "Removed heavy task utility module"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/scripts/common/cli_adapter.py",
+      "description": "Removed unused CLI adapter"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/scripts/hooks/linear_sync.py",
+      "description": "Removed legacy task lifecycle hook sample"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/agents/implement.md",
+      "description": "Removed default bundled channel agent from standard workflow"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/agents/check.md",
+      "description": "Removed default bundled channel agent from standard workflow"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".github/copilot/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".github/copilot/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".github/copilot/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/hooks/inject-workflow-state.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/hooks/inject-subagent-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/hooks/inject-shell-session-context.py",
+      "description": "Removed heavy per-turn/subagent/shell hook"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/hooks/statusline.py",
+      "description": "Removed Claude Code statusLine hook"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/trellis-workflow-state.kiro.hook",
+      "description": "Removed legacy Kiro per-turn IDE hook"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/hooks/onUserMessage.json",
+      "description": "Removed Snow per-turn hook"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/hooks/beforeSubAgentStart.json",
+      "description": "Removed Snow subagent hook"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/plugins/inject-workflow-state.js",
+      "description": "Removed OpenCode per-turn plugin"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/plugins/inject-subagent-context.js",
+      "description": "Removed OpenCode subagent plugin"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/hooks.json",
+      "description": "Migrated Antigravity hooks config to .agents/hooks.json"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/hooks/session-start.py",
+      "description": "Migrated Antigravity hook script to .agents/hooks/trellis/session-start.py"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/agents/trellis-implement.toml",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/agents/trellis-check.toml",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/agents/trellis-research.toml",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".github/agents/trellis-implement.agent.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".github/agents/trellis-check.agent.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".github/agents/trellis-research.agent.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/droids/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/droids/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/droids/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/agents/trellis-implement.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/agents/trellis-check.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/agents/trellis-research.md",
+      "description": "Removed four-phase subagent profile"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis.json",
+      "description": "Replaced Kiro agent profiles with standalone SessionStart hook and skills"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis-implement.json",
+      "description": "Replaced Kiro agent profiles with standalone SessionStart hook and skills"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis-check.json",
+      "description": "Replaced Kiro agent profiles with standalone SessionStart hook and skills"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis-research.json",
+      "description": "Replaced Kiro agent profiles with standalone SessionStart hook and skills"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-implement/SKILL.md",
+      "description": "Removed Reasonix subagent skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-check/SKILL.md",
+      "description": "Removed Reasonix subagent skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-implement/SKILL.md",
+      "description": "Removed Kimi subagent skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-check/SKILL.md",
+      "description": "Removed Kimi subagent skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-research/SKILL.md",
+      "description": "Removed Kimi subagent skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/commands/trellis/start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/commands/trellis/continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/commands/trellis/finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/commands/trellis-start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/commands/trellis-continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/commands/trellis-finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/commands/trellis/start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/commands/trellis/continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/commands/trellis/finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/workflows/start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/workflows/continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/workflows/finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/commands/trellis/start.toml",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/commands/trellis/continue.toml",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/commands/trellis/finish-work.toml",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/workflows/trellis-start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/workflows/trellis-continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/workflows/trellis-finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/commands/trellis-start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/commands/trellis-continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/commands/trellis-finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/commands/trellis/start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/commands/trellis/continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/commands/trellis/finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".github/prompts/start.prompt.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".github/prompts/continue.prompt.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".github/prompts/finish-work.prompt.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/commands/trellis/start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/commands/trellis/continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/commands/trellis/finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/prompts/trellis-start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/prompts/trellis-continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/prompts/trellis-finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/commands/trellis/start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/commands/trellis/continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/commands/trellis/finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/commands/trellis-start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/commands/trellis-continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/commands/trellis-finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/commands/trellis-start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/commands/trellis-continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/commands/trellis-finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/commands/trellis-start.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/commands/trellis-continue.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/commands/trellis-finish-work.md",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/commands/trellis-start.json",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/commands/trellis-continue.json",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/commands/trellis-finish-work.json",
+      "description": "Removed legacy four-phase command"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".claude/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-start/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-continue/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-finish-work/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-before-dev/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-brainstorm/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-break-loop/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-check/SKILL.md",
+      "description": "Removed legacy four-phase skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/command-reference.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/forum.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/workers.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/workflows.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Removed deprecated bundled skill"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-update-spec/SKILL.md",
+      "description": "Migrated Antigravity skill to .agents/skills/"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-session-insight/SKILL.md",
+      "description": "Migrated Antigravity skill to .agents/skills/"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Migrated Antigravity skill to .agents/skills/"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Migrated Antigravity skill to .agents/skills/"
+    }
+  ],
+  "notes": "Run `trellis update --migrate` to remove deprecated hooks, subagent profiles, legacy commands/skills, and migrate Antigravity files from `.agent/` to `.agents/`."
+}

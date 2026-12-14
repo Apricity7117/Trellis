@@ -99,9 +99,9 @@ describe("trellis workflow integration", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("init --workflow native keeps workflow.md hash-tracked", async () => {
+  it("init --workflow native writes workflow.md and keeps it hash-tracked", async () => {
     stubMarketplaceFetch();
-    await init({ yes: true });
+    await init({ yes: true, workflow: "native" } as Record<string, unknown>);
 
     const wfPath = path.join(tmpDir, PATHS.WORKFLOW_GUIDE_FILE);
     expect(fs.existsSync(wfPath)).toBe(true);
@@ -194,7 +194,7 @@ describe("trellis workflow integration", () => {
 
   it("trellis workflow --template tdd writes marketplace content and removes the hash", async () => {
     stubMarketplaceFetch();
-    await init({ yes: true });
+    await init({ yes: true, workflow: "native" } as Record<string, unknown>);
     expect(loadHashes(tmpDir)[PATHS.WORKFLOW_GUIDE_FILE]).toBeTruthy();
 
     await runWorkflowCommand({ template: "tdd" });
@@ -263,7 +263,7 @@ describe("trellis workflow integration", () => {
 
   it("--create-new writes .new file and never touches workflow.md or hash", async () => {
     stubMarketplaceFetch();
-    await init({ yes: true });
+    await init({ yes: true, workflow: "native" } as Record<string, unknown>);
 
     const wfPath = path.join(tmpDir, PATHS.WORKFLOW_GUIDE_FILE);
     const originalContent = fs.readFileSync(wfPath, "utf-8");

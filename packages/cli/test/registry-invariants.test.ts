@@ -89,111 +89,72 @@ describe("registry internal consistency", () => {
 });
 
 // =============================================================================
-// UserPromptSubmit breadcrumb wiring (workflow-enforcement-v2)
+// Lightweight SessionStart-only hook wiring & zero-subagent invariants
 // =============================================================================
 
-describe("UserPromptSubmit hook wiring", () => {
-  /** Map from template config path to (parser, event name) */
-  const PLATFORM_HOOK_CONFIGS = [
-    {
-      platform: "claude",
-      path: "claude/settings.json",
-      event: "UserPromptSubmit",
-    },
-    {
-      platform: "qoder",
-      path: "qoder/settings.json",
-      event: "UserPromptSubmit",
-    },
-    {
-      platform: "codebuddy",
-      path: "codebuddy/settings.json",
-      event: "UserPromptSubmit",
-    },
-    {
-      platform: "droid",
-      path: "droid/settings.json",
-      event: "UserPromptSubmit",
-    },
-    {
-      // Gemini CLI 0.40+ renamed the per-turn event from `UserPromptSubmit`
-      // (Claude Code naming we initially copied) to `BeforeAgent`. The
-      // schema validator rejects the legacy name — see issue #224.
-      platform: "gemini",
-      path: "gemini/settings.json",
-      event: "BeforeAgent",
-    },
-    {
-      platform: "copilot",
-      path: "copilot/hooks.json",
-      event: "userPromptSubmitted",
-    },
-    {
-      platform: "codex",
-      path: "codex/hooks.json",
-      event: "UserPromptSubmit",
-    },
-    {
-      platform: "trae",
-      path: "trae/hooks.json",
-      event: "UserPromptSubmit",
-    },
-  ] as const;
-
-  for (const { platform, path, event } of PLATFORM_HOOK_CONFIGS) {
-    it(`${platform} hook config contains ${event} referencing inject-workflow-state.py`, async () => {
-      const fs = await import("node:fs");
-      const { dirname, join } = await import("node:path");
-      const { fileURLToPath } = await import("node:url");
-      const __filename = fileURLToPath(import.meta.url);
-      const templatesRoot = join(
-        dirname(__filename),
-        "..",
-        "src",
-        "templates",
-      );
-      const raw = fs.readFileSync(join(templatesRoot, path), "utf-8");
-      const parsed = JSON.parse(raw) as {
-        hooks?: Record<string, unknown>;
-      };
-      expect(parsed.hooks).toBeDefined();
-      expect(Object.keys(parsed.hooks ?? {})).toContain(event);
-      expect(raw).toContain("inject-workflow-state.py");
-    });
-  }
-
-  it("kiro main `trellis` agent wires userPromptSubmit; sub-agents do not", async () => {
-    // Kiro DOES support per-turn hooks (official docs: CLI agent
-    // `hooks.userPromptSubmit`). The main `trellis` agent wires the per-turn
-    // breadcrumb; the 3 sub-agents only inject sub-agent context on spawn.
-    const fs = await import("node:fs");
-    const { dirname, join } = await import("node:path");
-    const { fileURLToPath } = await import("node:url");
-    const __filename = fileURLToPath(import.meta.url);
-    const kiroAgentsDir = join(
-      dirname(__filename),
-      "..",
-      "src",
-      "templates",
-      "kiro",
-      "agents",
+describe("lightweight SessionStart hook wiring", () => {
+  it("every hook-based platform registers SessionStart without per-turn/subagent hooks or agent files", async () => {
+    const { collectPlatformTemplates } = await import(
+      "../src/configurators/index.js"
     );
-    for (const entry of fs.readdirSync(kiroAgentsDir)) {
-      if (!entry.endsWith(".json")) continue;
-      const content = fs.readFileSync(join(kiroAgentsDir, entry), "utf-8");
-      const parsed = JSON.parse(content) as {
-        hooks?: Record<string, unknown>;
-      };
-      if (entry === "trellis.json") {
-        expect(Object.keys(parsed.hooks ?? {})).toContain("userPromptSubmit");
-        expect(content).toContain("inject-workflow-state.py");
-      } else {
-        expect(
-          content,
-          `kiro/agents/${entry} (sub-agent) should not wire inject-workflow-state.py`,
-        ).not.toContain("inject-workflow-state.py");
+    const { SHARED_HOOKS_BY_PLATFORM } = await import(
+      "../src/templates/shared-hooks/index.js"
+    );
+
+    for (const id of PLATFORM_IDS) {
+      const files = collectPlatformTemplates(id);
+      expect(files, `${id} must expose templates`).toBeInstanceOf(Map);
+      const keys = [...(files?.keys() ?? [])];
+
+      // No platform emits sub-agent definitions or removed per-turn/subagent hooks
+      expect(
+        keys.some((k) => /\/agents\//.test(k)),
+        `${id} must not emit sub-agent files`,
+      ).toBe(false);
+      expect(
+        keys.some(
+          (k) =>
+            k.endsWith("inject-workflow-state.py") ||
+            k.endsWith("inject-subagent-context.py") ||
+            k.endsWith("inject-shell-session-context.py") ||
+            k.endsWith("statusline.py"),
+        ),
+        `${id} must not emit removed hook scripts`,
+      ).toBe(false);
+    }
+
+    // All 12 shared-hook platforms declare session-start.py only
+    expect(Object.keys(SHARED_HOOKS_BY_PLATFORM)).toHaveLength(12);
+    for (const [platform, hooks] of Object.entries(SHARED_HOOKS_BY_PLATFORM)) {
+      expect(hooks, `${platform} should only ship session-start.py`).toEqual([
+        "session-start.py",
+      ]);
+    }
+  });
+
+  it("shared .agents/skills/ files are byte-identical across all supportsAgentSkills platforms", async () => {
+    const { collectPlatformTemplates } = await import(
+      "../src/configurators/index.js"
+    );
+
+    const seen = new Map<string, { platform: string; content: string }>();
+    for (const id of PLATFORM_IDS) {
+      if (!AI_TOOLS[id].supportsAgentSkills) continue;
+      const files = collectPlatformTemplates(id);
+      for (const [filePath, content] of files ?? new Map()) {
+        if (!filePath.startsWith(".agents/skills/")) continue;
+        const prior = seen.get(filePath);
+        if (prior) {
+          expect(
+            content,
+            `${filePath} differs between ${prior.platform} and ${id}`,
+          ).toBe(prior.content);
+        } else {
+          seen.set(filePath, { platform: id, content });
+        }
       }
     }
+    expect(seen.size).toBeGreaterThan(0);
   });
 });
 

@@ -6,16 +6,15 @@ import { copyTrellisDir } from "../templates/extract.js";
 
 // Import trellis templates (generic, not project-specific)
 import {
-  workflowMdTemplate,
   configYamlTemplate,
   gitignoreTemplate,
   gitattributesTemplate,
-  getAllAgents,
 } from "../templates/trellis/index.js";
 
 // Import markdown templates
 import {
   agentProgressIndexContent,
+  researchReadmeContent,
   // Backend structure (multi-doc)
   backendIndexContent,
   backendDirectoryStructureContent,
@@ -130,7 +129,7 @@ export async function createWorkflowStructure(
   const skipSpecTemplates = options?.skipSpecTemplates ?? false;
   const packages = options?.packages;
   const remoteSpecPackages = options?.remoteSpecPackages;
-  const workflowMd = options?.workflowMdOverride ?? workflowMdTemplate;
+  const workflowMdOverride = options?.workflowMdOverride;
 
   // Create base .trellis directory
   ensureDir(path.join(cwd, DIR_NAMES.WORKFLOW));
@@ -140,11 +139,13 @@ export async function createWorkflowStructure(
     executable: true,
   });
 
-  // Copy workflow.md (native bundled template or selected marketplace variant)
-  await writeFile(
-    path.join(cwd, PATHS.WORKFLOW_GUIDE_FILE),
-    replacePythonCommandLiterals(workflowMd),
-  );
+  // 仅当用户显式指定 `--workflow` 时写入 `.trellis/workflow.md`（默认走轻量计划+执行，零重型流程文件）
+  if (workflowMdOverride) {
+    await writeFile(
+      path.join(cwd, PATHS.WORKFLOW_GUIDE_FILE),
+      replacePythonCommandLiterals(workflowMdOverride),
+    );
+  }
 
   // Copy .gitignore from templates
   await writeFile(
@@ -162,17 +163,6 @@ export async function createWorkflowStructure(
   // (additive-only — never overwrites a user's existing file wholesale).
   ensureGitattributes(cwd);
 
-  // Dispatch channel runtime agent definitions. These are platform-agnostic
-  // Trellis runtime files consumed by `trellis channel spawn --agent <name>`
-  // through `packages/cli/src/commands/channel/agent-loader.ts`. They are
-  // dispatched on every init regardless of selected workflow because the user
-  // can switch to a channel-driven workflow at any time via `trellis workflow
-  // --template`.
-  ensureDir(path.join(cwd, PATHS.AGENTS));
-  for (const [agentFile, content] of getAllAgents()) {
-    await writeFile(path.join(cwd, PATHS.AGENTS, agentFile), content);
-  }
-
   // Create workspace/ with index.md
   ensureDir(path.join(cwd, PATHS.WORKSPACE));
   await writeFile(
@@ -180,7 +170,13 @@ export async function createWorkflowStructure(
     replacePythonCommandLiterals(agentProgressIndexContent),
   );
 
-  // Create tasks/ directory
+  // Create research/ with README.md and archive/
+  const researchDir = path.join(cwd, DIR_NAMES.WORKFLOW, "research");
+  ensureDir(researchDir);
+  ensureDir(path.join(researchDir, "archive"));
+  await writeFile(path.join(researchDir, "README.md"), researchReadmeContent);
+
+  // Create tasks/ directory（活跃任务与按月归档目录位于 .trellis/tasks/）
   ensureDir(path.join(cwd, PATHS.TASKS));
 
   // Create spec templates based on project type

@@ -321,7 +321,7 @@ describe("collectPlatformTemplates", () => {
     // Trellis writes there (shared with Codex) so a single skill set serves
     // both platforms — eliminates duplicate-skill warnings (issue #224).
     gemini: ".agents/skills",
-    antigravity: ".agent/skills",
+    antigravity: ".agents/skills",
     devin: ".devin/skills",
     qoder: ".qoder/skills",
     codebuddy: ".codebuddy/skills",
@@ -377,19 +377,16 @@ describe("collectPlatformTemplates", () => {
     for (const [id, skillRoot] of Object.entries(SKILL_ROOTS)) {
       const result = collectPlatformTemplates(id as AITool);
       expect(result, `${id} should have template tracking`).toBeInstanceOf(Map);
-      expect(result?.has(`${skillRoot}/trellis-meta/SKILL.md`)).toBe(true);
+      expect(result?.has(`${skillRoot}/trellis-plan/SKILL.md`)).toBe(true);
       expect(
-        result?.has(
-          `${skillRoot}/trellis-meta/references/local-architecture/overview.md`,
-        ),
+        result?.has(`${skillRoot}/trellis-plan/references/grilling.md`),
       ).toBe(true);
-      expect(result?.has(`${skillRoot}/trellis-spec-bootstrap/SKILL.md`)).toBe(
-        true,
-      );
+      expect(result?.has(`${skillRoot}/trellis-task/SKILL.md`)).toBe(true);
       expect(
-        result?.has(
-          `${skillRoot}/trellis-spec-bootstrap/references/spec-writing.md`,
-        ),
+        result?.has(`${skillRoot}/trellis-task/references/resuming.md`),
+      ).toBe(true);
+      expect(
+        result?.has(`${skillRoot}/trellis-session-insight/SKILL.md`),
       ).toBe(true);
     }
   });
@@ -412,41 +409,40 @@ describe("collectPlatformTemplates", () => {
   it("copilot collectTemplates includes both tracked and discovery config files", () => {
     const result = collectPlatformTemplates("copilot");
     expect(result).toBeInstanceOf(Map);
-    // Copilot is agent-capable → start.prompt.md is not generated.
+    expect(result?.has(".github/prompts/remember.prompt.md")).toBe(true);
     expect(result?.has(".github/prompts/start.prompt.md")).toBe(false);
-    expect(result?.has(".github/prompts/finish-work.prompt.md")).toBe(true);
-    expect(result?.has(".github/prompts/continue.prompt.md")).toBe(true);
+    expect(result?.has(".github/prompts/finish-work.prompt.md")).toBe(false);
     expect(result?.has(COPILOT_INSTRUCTIONS_PATH)).toBe(true);
     expect(result?.has(".github/copilot/hooks.json")).toBe(true);
     expect(result?.has(".github/hooks/trellis.json")).toBe(true);
   });
 
-  it("pi collectTemplates includes prompts, agents, extension, and settings", () => {
+  it("pi collectTemplates includes remember prompt, shared skills, slim extension, and settings", () => {
     const result = collectPlatformTemplates("pi");
     expect(result).toBeInstanceOf(Map);
-    expect(result?.has(".pi/prompts/trellis-start.md")).toBe(true);
-    expect(result?.has(".pi/prompts/trellis-finish-work.md")).toBe(true);
-    expect(result?.has(".pi/agents/trellis-implement.md")).toBe(true);
+    expect(result?.has(".pi/prompts/trellis-remember.md")).toBe(true);
+    expect(result?.has(".pi/prompts/trellis-start.md")).toBe(false);
+    expect(result?.has(".pi/agents/trellis-implement.md")).toBe(false);
+    expect(result?.has(".agents/skills/trellis-plan/SKILL.md")).toBe(true);
     expect(result?.has(".pi/extensions/trellis/index.ts")).toBe(true);
     expect(result?.has(".pi/settings.json")).toBe(true);
   });
 
-  it("antigravity collectTemplates includes hooks.json, session-start.py, and pure skills without workflows or start", () => {
+  it("antigravity collectTemplates includes official .agents/ hooks and 5 lightweight skills", () => {
     const result = collectPlatformTemplates("antigravity");
     expect(result).toBeInstanceOf(Map);
-    expect(result?.has(".agent/hooks.json")).toBe(true);
-    expect(result?.has(".agent/hooks/session-start.py")).toBe(true);
-    expect(result?.has(".agent/skills/trellis-continue/SKILL.md")).toBe(true);
-    expect(result?.has(".agent/skills/trellis-finish-work/SKILL.md")).toBe(true);
-    expect(result?.has(".agent/skills/trellis-start/SKILL.md")).toBe(false);
+    expect(result?.has(".agents/hooks.json")).toBe(true);
+    expect(result?.has(".agents/hooks/trellis/session-start.py")).toBe(true);
+    expect(result?.has(".agents/skills/trellis-remember/SKILL.md")).toBe(true);
+    expect(result?.has(".agents/skills/trellis-plan/SKILL.md")).toBe(true);
+    expect(result?.has(".agents/skills/trellis-task/SKILL.md")).toBe(true);
+    expect(result?.has(".agents/skills/trellis-start/SKILL.md")).toBe(false);
     expect(
-      [...(result?.keys() ?? [])].some((key) =>
-        key.startsWith(".agent/workflows/"),
-      ),
+      [...(result?.keys() ?? [])].some((key) => key.startsWith(".agent/")),
     ).toBe(false);
   });
 
-  it("zcode collectTemplates includes only .zcode-owned skills", () => {
+  it("zcode collectTemplates includes only .zcode-owned skills and no agents", () => {
     const result = collectPlatformTemplates("zcode");
     expect(result).toBeInstanceOf(Map);
     expect(
@@ -454,22 +450,14 @@ describe("collectPlatformTemplates", () => {
         key.startsWith(".agents/skills/"),
       ),
     ).toBe(false);
-    expect(result?.has(".agents/skills/trellis-check/SKILL.md")).toBe(false);
-    expect(result?.has(".agents/skills/trellis-start/SKILL.md")).toBe(false);
-    expect(result?.has(".zcode/skills/trellis-start/SKILL.md")).toBe(false);
-    expect(result?.has(".zcode/skills/trellis-continue/SKILL.md")).toBe(false);
-    expect(result?.has(".zcode/skills/trellis-finish-work/SKILL.md")).toBe(
-      false,
-    );
-    expect(result?.has(".zcode/skills/trellis-before-dev/SKILL.md")).toBe(true);
-    expect(result?.has(".zcode/skills/trellis-check/SKILL.md")).toBe(true);
-    expect(result?.has(".zcode/commands/trellis/start.md")).toBe(false);
-    expect(result?.has(".zcode/agents/trellis-implement.md")).toBe(true);
-    expect(result?.has(".zcode/agents/trellis-check.md")).toBe(true);
-    expect(result?.has(".zcode/agents/trellis-research.md")).toBe(true);
+    expect(result?.has(".zcode/commands/trellis/remember.md")).toBe(true);
+    expect(result?.has(".zcode/skills/trellis-update-spec/SKILL.md")).toBe(true);
+    expect(result?.has(".zcode/skills/trellis-plan/SKILL.md")).toBe(true);
+    expect(result?.has(".zcode/skills/trellis-task/SKILL.md")).toBe(true);
+    expect(result?.has(".zcode/agents/trellis-implement.md")).toBe(false);
   });
 
-  it("grok collectTemplates includes flat commands and .grok-owned skills", () => {
+  it("grok collectTemplates includes flat remember command and .grok-owned lightweight skills", () => {
     const result = collectPlatformTemplates("grok");
     expect(result).toBeInstanceOf(Map);
     expect(
@@ -477,45 +465,25 @@ describe("collectPlatformTemplates", () => {
         key.startsWith(".agents/skills/"),
       ),
     ).toBe(false);
-    expect(result?.has(".grok/commands/trellis-start.md")).toBe(true);
-    expect(result?.has(".grok/commands/trellis-continue.md")).toBe(true);
-    expect(result?.has(".grok/commands/trellis/start.md")).toBe(false);
-    expect(result?.has(".grok/skills/trellis-check/SKILL.md")).toBe(true);
-    expect(result?.has(".grok/skills/trellis-before-dev/SKILL.md")).toBe(true);
-    expect(result?.has(".grok/agents/trellis-implement.md")).toBe(true);
-    expect(result?.has(".grok/agents/trellis-check.md")).toBe(true);
-    expect(result?.has(".grok/agents/trellis-research.md")).toBe(true);
+    expect(result?.has(".grok/commands/trellis-remember.md")).toBe(true);
+    expect(result?.has(".grok/commands/trellis-start.md")).toBe(false);
+    expect(result?.has(".grok/skills/trellis-update-spec/SKILL.md")).toBe(true);
+    expect(result?.has(".grok/skills/trellis-plan/SKILL.md")).toBe(true);
+    expect(result?.has(".grok/agents/trellis-implement.md")).toBe(false);
   });
 
-  it("kimi collectTemplates includes shared skills and .kimi-code skills", () => {
+  it("kimi collectTemplates includes shared lightweight skills and .kimi-code remember skill without agents", () => {
     const result = collectPlatformTemplates("kimi");
     expect(result).toBeInstanceOf(Map);
-    // Shared neutral skills
-    expect(result?.has(".agents/skills/trellis-check/SKILL.md")).toBe(true);
-    expect(result?.has(".agents/skills/trellis-before-dev/SKILL.md")).toBe(
-      true,
-    );
-    expect(result?.has(".agents/skills/trellis-meta/SKILL.md")).toBe(true);
-    // Kimi-private entry points + agent prompts
-    expect(result?.has(".kimi-code/skills/trellis-start/SKILL.md")).toBe(true);
-    expect(result?.has(".kimi-code/skills/trellis-continue/SKILL.md")).toBe(
-      true,
-    );
+    expect(result?.has(".agents/skills/trellis-update-spec/SKILL.md")).toBe(true);
+    expect(result?.has(".agents/skills/trellis-plan/SKILL.md")).toBe(true);
+    expect(result?.has(".agents/skills/trellis-task/SKILL.md")).toBe(true);
+    expect(result?.has(".kimi-code/skills/trellis-remember/SKILL.md")).toBe(true);
     expect(
-      result?.has(".kimi-code/skills/trellis-finish-work/SKILL.md"),
-    ).toBe(true);
-    expect(
-      result?.has(".kimi-code/skills/trellis-implement/SKILL.md"),
-    ).toBe(true);
-    expect(result?.has(".kimi-code/skills/trellis-check/SKILL.md")).toBe(true);
-    expect(
-      result?.has(".kimi-code/skills/trellis-research/SKILL.md"),
-    ).toBe(true);
-    // Custom sub-agent definitions
-    expect(result?.has(".kimi-code/agents/trellis-implement.md")).toBe(true);
-    expect(result?.has(".kimi-code/agents/trellis-check.md")).toBe(true);
-    expect(result?.has(".kimi-code/agents/trellis-research.md")).toBe(true);
-    // No project-level hooks/settings for Kimi
+      [...(result?.keys() ?? [])].some((key) =>
+        key.startsWith(".kimi-code/agents/"),
+      ),
+    ).toBe(false);
     expect(
       [...(result?.keys() ?? [])].some((key) =>
         key.startsWith(".kimi-code/hooks"),

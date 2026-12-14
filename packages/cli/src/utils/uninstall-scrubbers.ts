@@ -21,49 +21,160 @@ export interface ScrubResult {
 }
 
 /**
- * Test whether a hook command string references any of the given manifest paths.
- *
- * Trellis-emitted hook commands always have the shape
- *   `<python-cmd> <manifest-path>`
- * so the trailing whitespace-delimited token is the script path. We compare
- * that last token (with surrounding quotes stripped) against the manifest
- * delete-set. This is intentionally stricter than substring matching: a
- * user-added hook whose body merely mentions a deleted path inside an `echo`
- * or comment argument (`echo "see .claude/hooks/session-start.py"`) does NOT
- * match, because the trailing token is `inspiration"` (or similar) — not the
- * path. We also accept absolute-path variants like
- * `/Users/me/proj/.claude/hooks/session-start.py` via `endsWith("/" + p)`.
+ * 将单条非复合 shell 命令切分为参数列表（支持单双引号），检测到复合操作符时返回 null。
+ */
+function tokenizeSimpleCommand(command: string): string[] | null {
+  const tokens: string[] = [];
+  let current = "";
+  let quote: "'" | '"' | null = null;
+  let tokenStarted = false;
+
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i] ?? "";
+    if (quote) {
+      if (ch === quote) {
+        quote = null;
+      } else if (ch === "\\" && quote === '"' && i + 1 < command.length) {
+        const next = command[i + 1] ?? "";
+        if (next === '"' || next === "\\" || next === "$" || next === "`") {
+          current += next;
+          i += 1;
+        } else {
+          current += ch;
+        }
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      tokenStarted = true;
+      continue;
+    }
+
+    // 复合 shell 操作符属于用户自定义组合命令，不直接当作单脚本钩子删除
+    if (ch === ";" || ch === "|" || ch === "&" || ch === "`" || ch === "\n") {
+      return null;
+    }
+
+    if (/\s/.test(ch)) {
+      if (tokenStarted) {
+        tokens.push(current);
+        current = "";
+        tokenStarted = false;
+      }
+      continue;
+    }
+
+    current += ch;
+    tokenStarted = true;
+  }
+
+  if (quote) return null;
+  if (tokenStarted) tokens.push(current);
+  return tokens;
+}
+
+const PYTHON_BASENAMES = new Set([
+  "python",
+  "python3",
+  "python.exe",
+  "python3.exe",
+  "py",
+  "py.exe",
+  "uv",
+]);
+
+const PYTHON_VALUE_FLAGS = new Set(["-X", "-W", "-Q", "-c", "-m", "-p"]);
+
+/**
+ * 从单条钩子命令中提取实际被执行的脚本路径。
+ * 兼容 `python3 -X utf8 <script> [args...]`、直接执行 `<script>` 及 `${ZCODE_PROJECT_DIR}/...` 等形式。
+ */
+function extractInvokedScriptPath(command: string): string | null {
+  const trimmed = command.trim();
+  if (trimmed.length === 0) return null;
+
+  const tokens = tokenizeSimpleCommand(trimmed);
+  if (!tokens || tokens.length === 0) return null;
+
+  const firstRaw = tokens[0] ?? "";
+  const firstBase = path.posix
+    .basename(firstRaw.replace(/\\/g, "/"))
+    .toLowerCase();
+
+  let scriptToken: string | undefined;
+  if (
+    PYTHON_BASENAMES.has(firstBase) ||
+    /^python3\.\d+(?:\.exe)?$/.test(firstBase)
+  ) {
+    let idx = 1;
+    // 跳过 uv run / py -3 等前导子命令与解释器参数
+    if (firstBase === "uv" && tokens[idx] === "run") {
+      idx += 1;
+    }
+    while (idx < tokens.length) {
+      const tok = tokens[idx] ?? "";
+      if (tok === "--") {
+        idx += 1;
+        break;
+      }
+      if (tok === "-c" || tok === "-m") {
+        return null;
+      }
+      if (PYTHON_VALUE_FLAGS.has(tok)) {
+        idx += 2;
+        continue;
+      }
+      if (tok.startsWith("-")) {
+        idx += 1;
+        continue;
+      }
+      break;
+    }
+    scriptToken = tokens[idx];
+  } else {
+    scriptToken = firstRaw;
+  }
+
+  if (!scriptToken) return null;
+  return scriptToken
+    .replace(/\\/g, "/")
+    .replace(/^\$\{[A-Z0-9_]+\}\//, "")
+    .replace(/^\$[A-Z0-9_]+\//, "");
+}
+
+/**
+ * 判断一条钩子命令是否执行了 `deletedPaths` 中的某个受管脚本。
  */
 function commandMatchesDeletedPath(
   command: string,
   deletedPaths: readonly string[],
   configBaseDir?: string,
 ): boolean {
-  const trimmed = command.trim();
-  if (trimmed.length === 0) return false;
+  const scriptPath = extractInvokedScriptPath(command);
+  if (!scriptPath) return false;
 
-  const tokens = trimmed.split(/\s+/);
-  const lastToken = tokens[tokens.length - 1]
-    .replace(/^["']|["']$/g, "")
-    .replace(/\\/g, "/");
-  if (lastToken.length === 0) return false;
-
-  const candidates = [lastToken];
+  const normalized = path.posix.normalize(scriptPath);
+  const candidates = [normalized];
   if (
     configBaseDir &&
-    !path.posix.isAbsolute(lastToken) &&
-    !/^[A-Za-z]:\//.test(lastToken) &&
-    lastToken !== configBaseDir &&
-    !lastToken.startsWith(`${configBaseDir}/`)
+    !path.posix.isAbsolute(normalized) &&
+    !/^[A-Za-z]:\//.test(normalized) &&
+    normalized !== configBaseDir &&
+    !normalized.startsWith(`${configBaseDir}/`)
   ) {
     candidates.push(
-      path.posix.normalize(path.posix.join(configBaseDir, lastToken)),
+      path.posix.normalize(path.posix.join(configBaseDir, normalized)),
     );
   }
 
   for (const candidate of candidates) {
     for (const p of deletedPaths) {
-      if (candidate === p || candidate.endsWith("/" + p)) {
+      const normP = path.posix.normalize(p);
+      if (candidate === normP || candidate.endsWith("/" + normP)) {
         return true;
       }
     }
@@ -340,9 +451,109 @@ export function scrubAntigravityHooksJson(
 }
 
 /**
+ * 清洗 `.zcode/config.json` 中 `hooks.events` 下指向受管脚本的钩子条目。
+ * 当 `hooks.events` 清空时一并清理 `hooks.enabled` 与空的 `hooks` 容器，保留用户其他字段。
+ *
+ * Args:
+ *   content: `.zcode/config.json` 原始文本。
+ *   deletedPaths: 待移除的受管路径集合。
+ *
+ * Returns:
+ *   清洗后的文本及文件是否已完全变空。
+ */
+export function scrubZCodeConfig(
+  content: string,
+  deletedPaths: readonly string[],
+): ScrubResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return { content, fullyEmpty: false };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { content, fullyEmpty: false };
+  }
+
+  const root = parsed as Record<string, unknown>;
+  const hooks = root.hooks;
+  if (hooks === undefined) {
+    const fullyEmpty = Object.keys(root).length === 0;
+    return { content: JSON.stringify(root, null, 2) + "\n", fullyEmpty };
+  }
+  if (hooks === null || typeof hooks !== "object" || Array.isArray(hooks)) {
+    return { content, fullyEmpty: false };
+  }
+
+  const hooksObj = hooks as Record<string, unknown>;
+  const events = hooksObj.events;
+  if (events !== null && typeof events === "object" && !Array.isArray(events)) {
+    const eventsObj = events as Record<string, unknown>;
+    let removedAny = false;
+
+    for (const eventName of Object.keys(eventsObj)) {
+      const eventArr = eventsObj[eventName];
+      if (!Array.isArray(eventArr)) continue;
+
+      const filteredEvent: unknown[] = [];
+      for (const entry of eventArr) {
+        if (entry === null || typeof entry !== "object") {
+          filteredEvent.push(entry);
+          continue;
+        }
+        const matcherBlock = entry as Record<string, unknown>;
+        const inner = matcherBlock.hooks;
+        if (!Array.isArray(inner)) {
+          filteredEvent.push(entry);
+          continue;
+        }
+        const filteredInner = inner.filter((sub) => {
+          const cmd = getEntryCommand(sub);
+          const matched =
+            cmd !== null && commandMatchesDeletedPath(cmd, deletedPaths);
+          if (matched) removedAny = true;
+          return !matched;
+        });
+        if (filteredInner.length === 0) continue;
+        filteredEvent.push({ ...matcherBlock, hooks: filteredInner });
+      }
+
+      if (filteredEvent.length === 0) {
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete eventsObj[eventName];
+      } else {
+        eventsObj[eventName] = filteredEvent;
+      }
+    }
+
+    if (Object.keys(eventsObj).length === 0) {
+      delete hooksObj.events;
+      if (removedAny && hooksObj.enabled === true) {
+        delete hooksObj.enabled;
+      }
+    } else {
+      hooksObj.events = eventsObj;
+    }
+  }
+
+  if (Object.keys(hooksObj).length === 0) {
+    delete root.hooks;
+  } else {
+    root.hooks = hooksObj;
+  }
+
+  const fullyEmpty = Object.keys(root).length === 0;
+  return {
+    content: JSON.stringify(root, null, 2) + "\n",
+    fullyEmpty,
+  };
+}
+
+/**
  * Scrub `.opencode/package.json`:
  * - remove `dependencies["@opencode-ai/plugin"]`
  * - if `dependencies` ends up empty → drop the field
+ * - if only V2 minimal `{"type":"module"}` remains → drop `type` so V2 package cleanly unlinks
  * - fully empty when nothing is left in the object
  */
 export function scrubOpencodePackageJson(content: string): ScrubResult {
@@ -369,6 +580,11 @@ export function scrubOpencodePackageJson(content: string): ScrubResult {
     } else {
       root.dependencies = depsObj;
     }
+  }
+
+  const keys = Object.keys(root);
+  if (keys.length === 1 && keys[0] === "type" && root.type === "module") {
+    delete root.type;
   }
 
   const fullyEmpty = Object.keys(root).length === 0;

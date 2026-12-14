@@ -1,0 +1,22 @@
+---
+name: trellis-task
+description: Find active tasks under .trellis/tasks/, review unfinished work, or track, execute, resume, hand off and archive a plan (找任务、盘点进度、按计划执行、继续、交接、归档). Use its original path across sessions.
+---
+
+Use the user's current intent. For a progress request, report which agreed results have evidence, what remains open and the next action. Keep this check read-only. A discussion stays a discussion. Handle an unrelated edit directly. For new or substantially revised plans, use `trellis-plan`. For authorized execution, establish the current deliverable, normal usage entry and acceptance from the selected plan. Check only prerequisites that could change the first action, then produce the planned result. When an unknown would change the route, start with the targeted check that resolves it. The host agent chooses how to investigate, implement, test and review within the agreed outcome.
+
+Use an explicit path (under `.trellis/tasks/` or `docs/`) or this session's selected plan. Read an identified original directly. When the path is unknown or the user requests an inventory, follow the [read-only list](references/file-operations.md) through all applicable batches. Report paths, coverage and gaps. Distinguish accepted work, remaining work, waiting conditions, cancelled or superseded goals and unclear results using [the original requirements and evidence](references/resuming.md). Leave plans, bindings and archives untouched for queries.
+
+When the user names a goal and asks to continue, proceed with a unique matching original. Narrow an incomplete search if its gaps could change the choice. If several originals remain plausible, present the choices and wait before running business commands or writing task files. In a fresh session, "continue" alone needs a target even if only one plan is open: show the candidate and wait. If a selected source is missing or unreadable, report its original path and resolve that source before switching. Preserve the user's deferred scope.
+
+When the user selects or asks to track a plan, bind its original path with the installed helper in Claude Code or Codex. See [session selection](references/file-operations.md). The binding only locates the plan. Reopen the source at resume. With no reliable session identity or hook, use the explicit plan path. Across hosts select the same project file.
+
+Read the specific rule, artifact or receipt the first action depends on. Compare saved validation with the current code, inputs and acceptance; use applicable results to proceed without repeating the investigation. A new session alone does not invalidate them. Run checks for affected behavior, uncovered entry points and any required project validation. Keep actual verification separate from predictions, attempted commands and missing acknowledgments.
+
+For grouped materials, update the plan when current scope, acceptance, status or the next action changes. `findings.md` needs an update only for new reasoning or evidence. `progress.md` needs an update only for useful execution or verification history beyond what the actual receipt already shows. Link rules, test output and receipts at their sources.
+
+When the user confirms a change of scope, save the decision in the original plan before or with the first implementation edit. Identify the superseded instruction and the limits of authorization. Verify the saved decision and continue within it.
+
+Before ending an execution request, compare the user's requested outcome and agreed acceptance with the real results. If a required result remains open and a feasible next action is within scope and budget, take that action in the same request; a stage report is a progress update, not a reason to return only a recommendation. Stop at the agreed deliverable, an explicit pause, or a concrete dependency, cost or permission boundary. State which applies and what would allow blocked work to resume. Do not weaken acceptance or defer required work just to close the task.
+
+For formal delivery, answer each agreed acceptance condition with the actual artifact or verification result, including the normal usage entry. Report gaps as pending. For a handoff give verified state, remaining scope, next action and original plan path. For acceptance, cancellation, replacement, archiving to `.trellis/tasks/archive/YYYY-MM/`, or a later handoff, follow [resuming work](references/resuming.md). Save and verify a final outcome in the original plan before clearing this session's matching selection or archiving.

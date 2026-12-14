@@ -1,57 +1,45 @@
 import { describe, expect, it } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { getAllAgents } from "../../src/templates/cursor/index.js";
+import { getHooksConfig } from "../../src/templates/cursor/index.js";
+import { collectCursorTemplates } from "../../src/configurators/cursor.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "../../../..");
+describe("cursor getHooksConfig", () => {
+  it("registers only sessionStart invoking session-start.py with -X utf8", () => {
+    const parsed = JSON.parse(getHooksConfig()) as {
+      version: number;
+      hooks: Record<string, { command: string; timeout: number }[]>;
+    };
 
-const EXPECTED_AGENT_NAMES = [
-  "trellis-check",
-  "trellis-implement",
-  "trellis-research",
-];
-
-describe("cursor getAllAgents", () => {
-  it("returns the expected agent set", () => {
-    const agents = getAllAgents();
-    const names = agents.map((a) => a.name).sort();
-    expect(names).toEqual(EXPECTED_AGENT_NAMES);
+    expect(parsed.version).toBe(1);
+    expect(Object.keys(parsed.hooks)).toEqual(["sessionStart"]);
+    expect(parsed.hooks.sessionStart).toHaveLength(1);
+    expect(parsed.hooks.sessionStart[0].command).toBe(
+      "{{PYTHON_CMD}} -X utf8 .cursor/hooks/session-start.py",
+    );
+    expect(parsed.hooks.sessionStart[0].timeout).toBe(30);
   });
 });
 
-// Cursor's agent UI parser only accepts a single-line literal `description:`
-// in frontmatter. YAML block-scalar form (`description: |` followed by an
-// indented body) is silently rejected — Description field renders empty and
-// the agent becomes unusable. See PRD task
-// 05-06-fix-codex-subagent-recursion-and-cursor-agent-description-format.
-describe("cursor agents frontmatter single-line description", () => {
-  for (const name of ["trellis-research", "trellis-implement", "trellis-check"]) {
-    it(`${name}.md frontmatter description is a single-line literal (no '|' block scalar)`, () => {
-      const filePath = path.join(
-        repoRoot,
-        "packages/cli/src/templates/cursor/agents",
-        `${name}.md`,
-      );
-      const content = fs.readFileSync(filePath, "utf-8");
-      const fm = content.split("---\n")[1] ?? "";
+describe("collectCursorTemplates", () => {
+  it("emits lightweight sessionStart hook, remember command, and skills without agents", () => {
+    const files = collectCursorTemplates();
 
-      // Block-scalar markers must be absent on the description line.
-      expect(fm).not.toMatch(/^description:\s*\|\s*$/m);
-      expect(fm).not.toMatch(/^description:\s*>\s*$/m);
+    expect(files.has(".cursor/hooks.json")).toBe(true);
+    expect(files.has(".cursor/hooks/session-start.py")).toBe(true);
+    expect(files.has(".cursor/commands/trellis-remember.md")).toBe(true);
 
-      // Single-line form: `description: <text>` with text on the same line.
-      const descMatch = fm.match(/^description:\s*(.+)$/m);
-      expect(
-        descMatch,
-        `${name}.md must have 'description: <text>' on a single line`,
-      ).not.toBeNull();
-      const descValue = descMatch ? descMatch[1] : "";
-      // No leading pipe / gt that would indicate a block scalar header
-      expect(descValue.trim()).not.toBe("|");
-      expect(descValue.trim()).not.toBe(">");
-      expect(descValue.length).toBeGreaterThan(0);
-    });
-  }
+    for (const skill of [
+      "trellis-plan",
+      "trellis-task",
+      "trellis-update-spec",
+      "trellis-session-insight",
+    ]) {
+      expect(files.has(`.cursor/skills/${skill}/SKILL.md`)).toBe(true);
+    }
+
+    for (const key of files.keys()) {
+      expect(key.startsWith(".cursor/agents/")).toBe(false);
+      expect(key).not.toContain("inject-workflow-state.py");
+      expect(key).not.toContain("inject-subagent-context.py");
+    }
+  });
 });

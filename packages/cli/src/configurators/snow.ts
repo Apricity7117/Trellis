@@ -1,30 +1,5 @@
-/**
- * Snow CLI configurator.
- *
- * Snow CLI is a class-1 platform (agentCapable + auto context inject +
- * project agent discovery + beforeSubAgentStart), same capability class as
- * Claude Code / OMP — host protocol differs, workflow surface matches.
- *
- * Output paths:
- * - `.snow/skills/` — workflow + bundled skills (Claude Code Skills layout)
- * - `.snow/commands/trellis-*.json` — custom prompt slash commands (no trellis-start)
- * - `.snow/agents/` — project sub-agents (auto-discovered by Snow; primary path)
- * - `.snow/hooks/` — inject hooks (session / user / beforeSubAgentStart)
- * - `.snow/SNOW.md` — operator guide
- *
- * Modern Snow does NOT ship `.snow/sub-agents.trellis.json` (legacy merge
- * fragment for older hosts without project-agent discovery).
- *
- * hasHooks=true → filterCommands drops `start`; SessionStart injects context.
- * Agents are written without class-2 pull-based prelude (hook inject is primary).
- */
-
 import { AI_TOOLS } from "../types/ai-tools.js";
-import {
-  getAllAgents,
-  getAllHooks,
-  getSnowGuide,
-} from "../templates/snow/index.js";
+import { getAllHooks, getSnowGuide } from "../templates/snow/index.js";
 import {
   collectSkillTemplates,
   resolveAllAsSkills,
@@ -35,11 +10,9 @@ import {
 
 function buildSnowCommandJson(name: string, content: string): string {
   const description =
-    name === "continue"
-      ? "Resume the current Trellis task at the right workflow phase."
-      : name === "finish-work"
-        ? "Wrap up the current Trellis session: archive tasks and record journal."
-        : `Trellis: ${name}`;
+    name === "remember"
+      ? "Save a confirmed project decision, finding, or description into its owning document."
+      : `Trellis: ${name}`;
 
   return (
     JSON.stringify(
@@ -55,24 +28,13 @@ function buildSnowCommandJson(name: string, content: string): string {
   );
 }
 
-function collectSnowStaticFiles(): Map<string, string> {
-  const files = new Map<string, string>();
-  for (const hook of getAllHooks()) {
-    files.set(`.snow/hooks/${hook.targetPath}`, hook.content);
-  }
-  files.set(".snow/SNOW.md", getSnowGuide());
-  return files;
-}
-
 /**
- * The Snow CLI file set — written at init and diffed by `trellis update`.
+ * 收集 Snow CLI 受管文件集合（仅保留瘦身会话启动钩子、轻量命令与五技能）。
  */
 export function collectSnowTemplates(): Map<string, string> {
-  const config = AI_TOOLS.snow;
-  const ctx = config.templateContext;
+  const ctx = AI_TOOLS.snow.templateContext;
   const files = new Map<string, string>();
 
-  // hasHooks=true → resolveAllAsSkills drops trellis-start.
   for (const [filePath, content] of collectSkillTemplates(
     ".snow/skills",
     resolveAllAsSkills(ctx),
@@ -89,14 +51,10 @@ export function collectSnowTemplates(): Map<string, string> {
     );
   }
 
-  // class-1: no applyPullBasedPreludeMarkdown (hook inject is primary)
-  for (const agent of getAllAgents()) {
-    files.set(`.snow/agents/${agent.name}.md`, agent.content);
+  for (const hook of getAllHooks()) {
+    files.set(`.snow/hooks/${hook.targetPath}`, hook.content);
   }
-
-  for (const [filePath, content] of collectSnowStaticFiles()) {
-    files.set(filePath, content);
-  }
+  files.set(".snow/SNOW.md", getSnowGuide());
 
   return files;
 }

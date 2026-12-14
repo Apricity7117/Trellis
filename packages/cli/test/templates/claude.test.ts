@@ -1,96 +1,89 @@
 import { describe, expect, it } from "vitest";
 import {
-  settingsTemplate,
-  getAllAgents,
+  getRulesTemplate,
   getSettingsTemplate,
 } from "../../src/templates/claude/index.js";
+import { collectClaudeTemplates } from "../../src/configurators/claude.js";
 
-// =============================================================================
-// settingsTemplate — module-level constant
-// =============================================================================
-
-describe("settingsTemplate", () => {
-  it("is valid JSON", () => {
-    expect(() => JSON.parse(settingsTemplate)).not.toThrow();
-  });
-
-  it("is a non-empty string", () => {
-    expect(settingsTemplate.length).toBeGreaterThan(0);
-  });
-
-  // v0.5.0-beta.8: pin CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1 at the project
-  // level so Bash tool cwd changes don't leak into subsequent hook invocations.
-  // Without this, a user who runs `cd frontend/` via Bash tool leaves cwd stuck
-  // in `frontend/`, and the next UserPromptSubmit hook (which resolves
-  // `.claude/hooks/inject-workflow-state.py` relative to cwd) crashes with
-  // ENOENT. We can't fix this via command-string rewriting because
-  // $CLAUDE_PROJECT_DIR doesn't expand on Windows shells (see CC issue #6023).
-  // The env-var approach is read by CC internally, identical on all platforms.
-  it("sets CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1 in env", () => {
-    const settings = JSON.parse(settingsTemplate) as {
-      env?: Record<string, string>;
-    };
-    expect(settings.env?.CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR).toBe("1");
-  });
-});
-
-// =============================================================================
-// settingsTemplate — SessionStart hook matchers
-// =============================================================================
-
-describe("settingsTemplate SessionStart matchers", () => {
-  const settings = JSON.parse(settingsTemplate);
-  const sessionStartEntries = settings.hooks.SessionStart as {
-    matcher: string;
-    hooks: { type: string; command: string; timeout: number }[];
-  }[];
-
-  it("includes startup, clear, and compact matchers", () => {
-    const matchers = sessionStartEntries.map((e) => e.matcher);
-    expect(matchers).toContain("startup");
-    expect(matchers).toContain("clear");
-    expect(matchers).toContain("compact");
-  });
-
-  it("all SessionStart entries invoke the same session-start.py hook", () => {
-    for (const entry of sessionStartEntries) {
-      expect(entry.hooks).toHaveLength(1);
-      expect(entry.hooks[0].command).toContain("session-start.py");
-    }
-  });
-
-  it("all SessionStart entries use {{PYTHON_CMD}} placeholder", () => {
-    for (const entry of sessionStartEntries) {
-      expect(entry.hooks[0].command).toContain("{{PYTHON_CMD}}");
-    }
-  });
-});
-
-// Commands are now sourced from common/ templates and tested in platforms.test.ts
-
-// =============================================================================
-// getAllAgents — reads agent templates
-// =============================================================================
-
-describe("getAllAgents", () => {
-  it("each agent has name and content", () => {
-    const agents = getAllAgents();
-    for (const agent of agents) {
-      expect(agent.name.length).toBeGreaterThan(0);
-      expect(agent.content.length).toBeGreaterThan(0);
-    }
-  });
-});
-
-// =============================================================================
-// getSettingsTemplate — returns settings as SettingsTemplate
-// =============================================================================
-
-describe("getSettingsTemplate", () => {
-  it("returns correct shape with valid JSON", () => {
+describe("claude getSettingsTemplate", () => {
+  it("returns valid JSON targeting settings.json", () => {
     const result = getSettingsTemplate();
     expect(result.targetPath).toBe("settings.json");
     expect(result.content.length).toBeGreaterThan(0);
     expect(() => JSON.parse(result.content)).not.toThrow();
+  });
+
+  it("pins CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1 in env", () => {
+    const settings = JSON.parse(getSettingsTemplate().content) as {
+      env?: Record<string, string>;
+    };
+    expect(settings.env?.CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR).toBe("1");
+  });
+
+  it("registers only SessionStart hooks invoking session-start.py", () => {
+    const settings = JSON.parse(getSettingsTemplate().content) as {
+      hooks: Record<
+        string,
+        {
+          matcher: string;
+          hooks: { type: string; command: string; timeout: number }[];
+        }[]
+      >;
+      statusLine?: unknown;
+    };
+
+    expect(Object.keys(settings.hooks)).toEqual(["SessionStart"]);
+    expect(settings.statusLine).toBeUndefined();
+
+    const entries = settings.hooks.SessionStart;
+    expect(entries.map((e) => e.matcher)).toEqual([
+      "startup",
+      "resume",
+      "clear",
+      "compact",
+    ]);
+    for (const entry of entries) {
+      expect(entry.hooks).toHaveLength(1);
+      expect(entry.hooks[0].command).toBe(
+        "{{PYTHON_CMD}} .claude/hooks/session-start.py",
+      );
+      expect(entry.hooks[0].timeout).toBe(30);
+    }
+  });
+});
+
+describe("claude getRulesTemplate", () => {
+  it("targets rules/trellis.md and imports root AGENTS.md", () => {
+    const rules = getRulesTemplate();
+    expect(rules.targetPath).toBe("rules/trellis.md");
+    expect(rules.content.trim()).toBe("@../../AGENTS.md");
+  });
+});
+
+describe("collectClaudeTemplates", () => {
+  it("emits lightweight hooks, rules, remember command, and 4 skills without agents or heavy hooks", () => {
+    const files = collectClaudeTemplates();
+
+    expect(files.has(".claude/settings.json")).toBe(true);
+    expect(files.has(".claude/rules/trellis.md")).toBe(true);
+    expect(files.has(".claude/hooks/session-start.py")).toBe(true);
+    expect(files.has(".claude/commands/trellis/remember.md")).toBe(true);
+
+    for (const skill of [
+      "trellis-plan",
+      "trellis-task",
+      "trellis-update-spec",
+      "trellis-session-insight",
+    ]) {
+      expect(files.has(`.claude/skills/${skill}/SKILL.md`)).toBe(true);
+    }
+
+    for (const key of files.keys()) {
+      expect(key.startsWith(".claude/agents/")).toBe(false);
+      expect(key).not.toContain("statusline.py");
+      expect(key).not.toContain("inject-workflow-state.py");
+      expect(key).not.toContain("inject-subagent-context.py");
+      expect(key).not.toContain("inject-shell-session-context.py");
+    }
   });
 });

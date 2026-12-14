@@ -23,6 +23,7 @@ import {
   scrubManagedMarkdownBlock,
   scrubOpencodePackageJson,
   scrubPiSettings,
+  scrubZCodeConfig,
   type ScrubResult,
 } from "./uninstall-scrubbers.js";
 import {
@@ -182,7 +183,13 @@ export function buildStructuredFileSpecs(): Map<string, StructuredFileSpec> {
           scrubHooksJson(content, deletedPaths, "nested"),
       }),
     ),
-    ...([".cursor/hooks.json", ".github/copilot/hooks.json"] as const).map(
+    ...(
+      [
+        ".cursor/hooks.json",
+        ".github/copilot/hooks.json",
+        ".github/hooks/trellis.json",
+      ] as const
+    ).map(
       (posixPath): StructuredFileSpec => ({
         posixPath,
         reason: "Strip trellis hooks; preserve user fields",
@@ -190,6 +197,17 @@ export function buildStructuredFileSpecs(): Map<string, StructuredFileSpec> {
           scrubHooksJson(content, deletedPaths, "flat"),
       }),
     ),
+    {
+      posixPath: ".zcode/config.json",
+      reason: "Strip trellis hooks; preserve user fields",
+      scrub: (content, deletedPaths) => scrubZCodeConfig(content, deletedPaths),
+    },
+    {
+      posixPath: ".agents/hooks.json",
+      reason: "Strip trellis hooks; preserve user named hooks",
+      scrub: (content, deletedPaths) =>
+        scrubAntigravityHooksJson(content, deletedPaths, ".agents"),
+    },
     {
       posixPath: ".agent/hooks.json",
       reason: "Strip trellis hooks; preserve user named hooks",

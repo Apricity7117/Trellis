@@ -1,16 +1,10 @@
-/**
- * Cursor templates
- *
- * Directory structure:
- *   cursor/
- *   ├── agents/      # Sub-agent definitions
- *   └── hooks.json   # Hooks configuration
- */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { createTemplateReader, type AgentTemplate } from "../template-utils.js";
-export type { AgentTemplate };
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
-const { listMdAgents, getConfig } = createTemplateReader(import.meta.url);
-
-export const getAllAgents = (): AgentTemplate[] => listMdAgents();
-export const getHooksConfig = (): string => getConfig("hooks.json");
+export function getHooksConfig(): string {
+  return readFileSync(join(__dirname, "hooks.json"), "utf-8");
+}
