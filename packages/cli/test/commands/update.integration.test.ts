@@ -1686,7 +1686,8 @@ describe("update() integration", () => {
       // Legacy .agent/ install must be detected as Antigravity
       expect(getConfiguredPlatforms(tmpDir).has("antigravity")).toBe(true);
 
-      await update({ force: true });
+      // Upgrading across 0.7.0 breaking release requires --migrate
+      await update({ force: true, migrate: true });
       expect(fs.existsSync(projectFile(".agents/hooks.json"))).toBe(true);
       expect(
         fs.existsSync(projectFile(".agents/hooks/trellis/session-start.py")),
@@ -1701,13 +1702,7 @@ describe("update() integration", () => {
         fs.existsSync(projectFile(".agents/skills/trellis-start/SKILL.md")),
       ).toBe(false);
 
-      // Legacy workflow hashes survived pruneOrphanManifestKeys because 0.6.18.json references them
-      const postUpdateHashes = readHashesV2(hashFilePath());
-      expect(postUpdateHashes[".agent/workflows/start.md"]).toBe(
-        computeHash(legacyStart),
-      );
-
-      // Run 0.6.18 delete migrations directly: unmodified files auto-delete and empty dir is cleaned
+      // 0.6.18 manifest lists the 3 legacy workflow deletions
       const migrations = getMigrationsForVersion("0.6.17", "0.6.18");
       expect(migrations.map((m) => m.from).sort()).toEqual([
         ".agent/workflows/continue.md",
@@ -1715,17 +1710,7 @@ describe("update() integration", () => {
         ".agent/workflows/start.md",
       ]);
 
-      const emptyTemplates = new Map<string, string>();
-      const plan = classifyMigrations(
-        migrations,
-        tmpDir,
-        postUpdateHashes,
-        emptyTemplates,
-      );
-      expect(plan.auto).toHaveLength(3);
-      expect(plan.confirm).toHaveLength(0);
-
-      await executeMigrations(plan, tmpDir, { force: false }, emptyTemplates);
+      // Unmodified legacy workflows were auto-deleted and the empty dir was cleaned
       expect(fs.existsSync(projectFile(".agent/workflows/start.md"))).toBe(
         false,
       );
